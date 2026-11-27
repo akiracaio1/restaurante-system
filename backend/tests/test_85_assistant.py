@@ -105,7 +105,7 @@ async def test_assistant_surface_is_exactly_what_a_purchase_needs(world):
     spec = (await world.client.get("/openapi.json")).json()
     surface = {(m.upper(), p) for p, methods in spec["paths"].items() if p.startswith("/api/assistente/") for m in methods}
     assert surface == {
-        ("GET", "/api/assistente/ingredientes"),
+        ("GET", "/api/assistente/ingredientes"), ("POST", "/api/assistente/ingredientes"),
         ("GET", "/api/assistente/fornecedores"), ("POST", "/api/assistente/fornecedores"),
         ("GET", "/api/assistente/compras"), ("POST", "/api/assistente/compras"),
         ("GET", "/api/assistente/vinculos"), ("PUT", "/api/assistente/vinculos"),
@@ -131,6 +131,42 @@ async def test_revoking_a_key_or_deactivating_its_creator_stops_it(world):
     assert (await c.get("/api/assistente/ingredientes", headers=akey(mk))).status_code == 401
     # outro restaurante não consegue revogar a chave deste
     assert (await c.delete(f"/api/chaves/{mk['id']}", headers=world.auth("other"))).status_code == 404
+
+
+# ── Ingredientes novos ───────────────────────────────────────────────────────
+
+async def test_assistant_registers_new_ingredients_without_duplicating(world, key):
+    c = world.client
+    body = {"name": "Embalagem Porta GO-905 Sushi", "unit": "unidade", "unit_cost": 0}
+    made = await c.post("/api/assistente/ingredientes", headers=akey(key), json=body)
+    assert made.status_code == 200, made.text
+    new = made.json()
+    assert new["created"] is True and new["unit"] == "unidade" and new["yield_percentage"] == 100.0
+
+    again = await c.post("/api/assistente/ingredientes", headers=akey(key),
+                         json={**body, "name": "  embalagem  porta go-905 sushi "})        # mesmo nome, escrito diferente
+    assert again.json()["id"] == new["id"] and again.json()["created"] is False
+    # o Master vê o cadastro normalmente, na unidade pedida
+    listed = {i["name"]: i for i in (await c.get("/api/ingredientes/", headers=world.auth("owner"))).json()}
+    assert listed["Embalagem Porta GO-905 Sushi"]["unit"] == "unidade" and listed["Embalagem Porta GO-905 Sushi"]["min_stock"] == 0
+
+    for bad in ({**body, "name": "Outro", "unit": "caixa"}, {**body, "name": "Outro", "unit_cost": -1}, {**body, "name": ""}):
+        assert (await c.post("/api/assistente/ingredientes", headers=akey(key), json=bad)).status_code == 422
+    assert (await c.post("/api/assistente/ingredientes", json=body)).status_code == 401
+    assert (await c.post("/api/assistente/ingredientes", headers=world.auth("owner"), json=body)).status_code == 401
+
+
+async def test_package_unit_works_in_purchases_and_stock(world, key, supplier):
+    c, h = world.client, world.auth("owner")
+    pack = (await c.post("/api/assistente/ingredientes", headers=akey(key),
+                         json={"name": "Sacola de teste (pacote)", "unit": "pacote"})).json()
+    r = await c.post("/api/assistente/compras", headers=akey(key), json={
+        "date": "2026-11-21", "supplier_id": supplier["id"], "document": "pacote-1",
+        "items": [{"ingredient_id": pack["id"], "quantity": 2, "unit": "pacote", "total_price": 21.0}]})
+    assert r.status_code == 201, r.text
+    stock = {x["ingredient_id"]: x for x in (await c.get("/api/estoque/", headers=h)).json()}
+    assert stock[pack["id"]]["quantity"] == 2 and stock[pack["id"]]["unit"] == "pacote"
+    assert abs((await c.get(f"/api/ingredientes/{pack['id']}", headers=h)).json()["unit_cost"] - 10.5) < 1e-9
 
 
 # ── Fornecedores ─────────────────────────────────────────────────────────────

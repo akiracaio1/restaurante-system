@@ -177,7 +177,7 @@ export default function UsuariosLista() {
         <p className="section-title">🤖 Assistente de compras</p>
         <p style={{ fontSize: '.85rem', color: 'var(--muted)', margin: '0 0 .75rem' }}>
           A chave de acesso permite que o assistente (Claude) lance compras a partir de fotos de notas.
-          Ela só consegue <strong>ler os ingredientes (nome, unidade e custo atual), cadastrar fornecedores e lançar compras e vínculos de itens</strong>.
+          Ela só consegue <strong>ler os ingredientes (nome, unidade e custo atual), cadastrar ingredientes novos e fornecedores, e lançar compras e vínculos de itens</strong>.
           Não vê usuários, receitas nem preços de venda, não apaga nada e pode ser revogada a qualquer momento.
         </p>
 

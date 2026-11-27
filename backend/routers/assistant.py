@@ -1,7 +1,7 @@
 """Superfície restrita do assistente de lançamento de compras.
 
 Só aceita a chave de acesso (cabeçalho X-API-Key), nunca o login. Faz apenas o que o
-lançamento de uma nota precisa: ler ingredientes, achar/criar fornecedor, lançar a compra
+lançamento de uma nota precisa: ler ingredientes, cadastrar ingrediente novo, achar/criar fornecedor, lançar a compra
 e guardar/consultar a memória de vínculos. Não existe nenhuma rota de exclusão de dados
 do restaurante, de usuários ou de configurações.
 """
@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -74,6 +74,32 @@ async def list_ingredients(ctx: AssistantContext = Depends(get_assistant_context
         )
         for i in rows.scalars().all()
     ]
+
+
+@router.post("/ingredientes", response_model=schemas.AssistantIngredientResult)
+async def find_or_create_ingredient(
+    data: schemas.AssistantIngredientInput, ctx: AssistantContext = Depends(get_assistant_context)
+):
+    """Devolve o ingrediente de mesmo nome (sem diferenciar maiúsculas) ou cadastra um novo."""
+    name = " ".join(data.name.split())
+    ingredient = (await ctx.db.execute(
+        select(models.Ingredient).where(
+            models.Ingredient.user_id == ctx.account_id, func.lower(models.Ingredient.name) == name.lower()
+        )
+    )).scalar_one_or_none()
+    created = ingredient is None
+    if created:
+        ingredient = models.Ingredient(
+            user_id=ctx.account_id, name=name, unit=data.unit, unit_cost=data.unit_cost, min_stock=data.min_stock,
+        )
+        ctx.db.add(ingredient)
+        await ctx.db.commit()
+        await ctx.db.refresh(ingredient)
+    return schemas.AssistantIngredientResult(
+        id=ingredient.id, name=ingredient.name, unit=ingredient.unit, unit_cost=ingredient.unit_cost,
+        yield_percentage=ingredient.yield_percentage if ingredient.yield_percentage is not None else 100.0,
+        created=created,
+    )
 
 
 @router.get("/fornecedores", response_model=List[schemas.AssistantSupplier])

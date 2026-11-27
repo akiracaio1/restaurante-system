@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ingredientesAPI } from '../api'
 
-const UNITS = ['kg', 'g', 'L', 'ml', 'unidade']
+const UNITS = ['kg', 'g', 'L', 'ml', 'unidade', 'pacote']
 
 const EMPTY = {
   name: '', unit: 'kg', unit_cost: '', min_stock: '',

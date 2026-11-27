@@ -526,6 +526,17 @@ class AssistantIngredient(BaseModel):
     yield_percentage: float = 100.0
 
 
+class AssistantIngredientInput(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    unit: Literal["kg", "g", "L", "ml", "unidade", "pacote"]
+    unit_cost: float = Field(default=0.0, ge=0)
+    min_stock: float = Field(default=0.0, ge=0)
+
+
+class AssistantIngredientResult(AssistantIngredient):
+    created: bool = False
+
+
 class AssistantSupplierInput(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     cnpj: Optional[str] = None
