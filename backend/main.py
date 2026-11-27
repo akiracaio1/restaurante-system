@@ -15,6 +15,8 @@ from routers import channels as channels_router
 from routers import categories as categories_router
 from routers import suppliers as suppliers_router
 from routers import users as users_router
+from routers import api_keys as api_keys_router
+from routers import assistant as assistant_router
 import models  # noqa: F401 — registers all models before create_all
 
 logging.basicConfig(level=logging.INFO)
@@ -30,6 +32,7 @@ _NEW_COLUMNS = [
     "ALTER TABLE ingredients ADD COLUMN processing_batch_size FLOAT",
     "ALTER TABLE recipes ADD COLUMN stock_unit VARCHAR(30) DEFAULT 'porção'",
     "ALTER TABLE recipes ADD COLUMN min_stock FLOAT NOT NULL DEFAULT 0",
+    "ALTER TABLE purchases ADD COLUMN document VARCHAR(60)",
     "ALTER TABLE purchases ADD COLUMN tax FLOAT DEFAULT 0.0",
     "ALTER TABLE purchases ADD COLUMN freight FLOAT DEFAULT 0.0",
     "ALTER TABLE purchase_items ADD COLUMN allocated_extra FLOAT DEFAULT 0.0",
@@ -119,6 +122,8 @@ _NEW_TABLES = [
     # depende da tabela suppliers criada acima nesta mesma lista
     "ALTER TABLE purchases ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL",
     "CREATE INDEX IF NOT EXISTS ix_purchases_supplier_id ON purchases (supplier_id)",
+    # mesma nota do mesmo fornecedor não pode ser lançada duas vezes
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_purchase_document ON purchases (user_id, COALESCE(supplier_id, 0), document) WHERE document IS NOT NULL",
 ]
 
 
@@ -190,6 +195,8 @@ app.include_router(channels_router.router, prefix="/api/canais", tags=["Canais d
 app.include_router(categories_router.router, prefix="/api/categorias", tags=["Categorias"])
 app.include_router(suppliers_router.router, prefix="/api/fornecedores", tags=["Fornecedores"])
 app.include_router(users_router.router, prefix="/api/usuarios", tags=["Usuários"])
+app.include_router(api_keys_router.router, prefix="/api/chaves", tags=["Chaves de acesso"])
+app.include_router(assistant_router.router, prefix="/api/assistente", tags=["Assistente de compras"])
 
 
 @app.get("/api/saude")

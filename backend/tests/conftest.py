@@ -125,6 +125,8 @@ async def build_legacy_database() -> None:
         await conn.execute(text("ALTER TABLE users DROP COLUMN account_id, DROP COLUMN role, DROP COLUMN is_active"))
         # e a tabela recipes ao formato de antes do estoque mínimo de receitas
         await conn.execute(text("ALTER TABLE recipes DROP COLUMN min_stock"))
+        # e a tabela purchases ao formato de antes do número da nota
+        await conn.execute(text("ALTER TABLE purchases DROP COLUMN document"))
         for uid, email, pwd in ((1, OWNER_EMAIL, OWNER_PASSWORD), (2, OTHER_EMAIL, OTHER_PASSWORD)):
             await conn.execute(
                 text("INSERT INTO users (id, email, hashed_password) VALUES (:i, :e, :h)"),

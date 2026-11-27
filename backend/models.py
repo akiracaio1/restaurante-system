@@ -224,6 +224,8 @@ class Purchase(Base):
     notes = Column(Text, nullable=True)
     tax = Column(Float, nullable=False, default=0.0)
     freight = Column(Float, nullable=False, default=0.0)
+    # Número da nota/pedido. Com fornecedor, evita lançar a mesma nota duas vezes.
+    document = Column(String(60), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     owner = relationship("User", back_populates="purchases")
@@ -310,3 +312,37 @@ class RecipeStockMovement(Base):
 
     owner = relationship("User")
     recipe = relationship("Recipe")
+
+
+class ApiKey(Base):
+    """Chave de acesso restrita do assistente (lançamento de compras). Só o hash é guardado."""
+    __tablename__ = "api_keys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)  # conta (restaurante)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(100), nullable=False)
+    key_prefix = Column(String(16), nullable=False)
+    key_hash = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_used_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+
+
+class PurchaseAlias(Base):
+    """Memória dos vínculos: como um item aparece na nota de um fornecedor -> ingrediente do sistema."""
+    __tablename__ = "purchase_aliases"
+    __table_args__ = (UniqueConstraint("user_id", "supplier_id", "note_text", name="uq_purchase_alias"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False)
+    note_text = Column(String(300), nullable=False)          # texto normalizado (maiúsculas, espaços únicos)
+    ingredient_id = Column(Integer, ForeignKey("ingredients.id", ondelete="CASCADE"), nullable=False)
+    factor = Column(Float, nullable=False, default=1.0)       # quantidade na unidade do ingrediente por 1 unidade da nota
+    note_unit = Column(String(20), nullable=True)
+    comment = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+    ingredient = relationship("Ingredient")

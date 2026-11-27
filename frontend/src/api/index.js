@@ -24,6 +24,12 @@ export const authAPI = {
   me:    ()     => api.get('/auth/me'),
 }
 
+export const chavesAPI = {
+  listar:  ()     => api.get('/chaves/'),
+  criar:   (data) => api.post('/chaves/', data),
+  revogar: (id)   => api.delete(`/chaves/${id}`),
+}
+
 export const usuariosAPI = {
   listar:    ()         => api.get('/usuarios/'),
   criar:     (data)     => api.post('/usuarios/', data),

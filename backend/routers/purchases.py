@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
@@ -53,6 +54,7 @@ def _to_response(purchase: models.Purchase) -> schemas.PurchaseResponse:
         supplier_id=purchase.supplier_id,
         location=purchase.location,
         notes=purchase.notes,
+        document=purchase.document,
         created_at=purchase.created_at,
         tax=purchase.tax or 0.0,
         freight=purchase.freight or 0.0,
@@ -79,12 +81,11 @@ async def list_purchases(
     return [_to_response(p) for p in result.scalars().all()]
 
 
-@router.post("/", response_model=schemas.PurchaseResponse, status_code=201)
-async def create_purchase(
-    data: schemas.PurchaseCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
+async def create_purchase_record(db: AsyncSession, account_id: int, data: schemas.PurchaseCreate) -> int:
+    """Registra a compra (custo do ingrediente, estoque e movimentação) e devolve o id.
+
+    Usada pelo Master e pelo assistente de lançamento: o mesmo código nos dois caminhos.
+    """
     if not data.items:
         raise HTTPException(400, "A compra deve ter pelo menos um item")
 
@@ -94,7 +95,7 @@ async def create_purchase(
         supplier_result = await db.execute(
             select(models.Supplier).where(
                 models.Supplier.id == data.supplier_id,
-                models.Supplier.user_id == current_user.account_id,
+                models.Supplier.user_id == account_id,
             )
         )
         supplier = supplier_result.scalar_one_or_none()
@@ -103,13 +104,28 @@ async def create_purchase(
         supplier_id = supplier.id
         supplier_name = supplier.name  # fallback exibido se o fornecedor for excluído depois (supplier_id vira NULL)
 
+    document = (data.document or "").strip() or None
+    if document:
+        same_supplier = (
+            models.Purchase.supplier_id == supplier_id if supplier_id is not None
+            else models.Purchase.supplier == supplier_name
+        )
+        dup = await db.execute(
+            select(models.Purchase.id).where(
+                models.Purchase.user_id == account_id, models.Purchase.document == document, same_supplier
+            ).limit(1)
+        )
+        if dup.scalar_one_or_none() is not None:
+            raise HTTPException(409, f"A nota {document} deste fornecedor já foi lançada")
+
     purchase = models.Purchase(
-        user_id=current_user.account_id,
+        user_id=account_id,
         date=data.date,
         supplier=supplier_name,
         supplier_id=supplier_id,
         location=data.location,
         notes=data.notes,
+        document=document,
         tax=data.tax or 0.0,
         freight=data.freight or 0.0,
     )
@@ -125,7 +141,7 @@ async def create_purchase(
         ing_result = await db.execute(
             select(models.Ingredient).where(
                 models.Ingredient.id == item_data.ingredient_id,
-                models.Ingredient.user_id == current_user.account_id,
+                models.Ingredient.user_id == account_id,
             )
         )
         ingredient = ing_result.scalar_one_or_none()
@@ -158,7 +174,7 @@ async def create_purchase(
 
         stock_result = await db.execute(
             select(models.Stock).where(
-                models.Stock.user_id == current_user.account_id,
+                models.Stock.user_id == account_id,
                 models.Stock.ingredient_id == item_data.ingredient_id,
             )
         )
@@ -168,7 +184,7 @@ async def create_purchase(
             stock.updated_at = datetime.utcnow()
         else:
             stock = models.Stock(
-                user_id=current_user.account_id,
+                user_id=account_id,
                 ingredient_id=item_data.ingredient_id,
                 quantity=qty_base,
                 updated_at=datetime.utcnow(),
@@ -176,7 +192,7 @@ async def create_purchase(
             db.add(stock)
 
         movement = models.StockMovement(
-            user_id=current_user.account_id,
+            user_id=account_id,
             ingredient_id=item_data.ingredient_id,
             type='entrada',
             quantity=item_data.quantity,
@@ -186,11 +202,24 @@ async def create_purchase(
         )
         db.add(movement)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, f"A nota {document} deste fornecedor já foi lançada")
+    return purchase.id
 
+
+@router.post("/", response_model=schemas.PurchaseResponse, status_code=201)
+async def create_purchase(
+    data: schemas.PurchaseCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    purchase_id = await create_purchase_record(db, current_user.account_id, data)
     result = await db.execute(
         select(models.Purchase)
-        .where(models.Purchase.id == purchase.id)
+        .where(models.Purchase.id == purchase_id)
         .options(
             selectinload(models.Purchase.items).selectinload(models.PurchaseItem.ingredient),
             selectinload(models.Purchase.supplier_entity),

@@ -364,6 +364,7 @@ class PurchaseCreate(BaseModel):
     supplier_id: Optional[int] = None
     location: Optional[str] = None
     notes: Optional[str] = None
+    document: Optional[str] = Field(default=None, max_length=60)
     tax: float = 0.0
     freight: float = 0.0
     items: List[PurchaseItemInput] = []
@@ -408,6 +409,7 @@ class PurchaseResponse(BaseModel):
     supplier_id: Optional[int] = None
     location: Optional[str] = None
     notes: Optional[str] = None
+    document: Optional[str] = None
     created_at: datetime
     tax: float = 0.0
     freight: float = 0.0
@@ -492,3 +494,74 @@ class RecipeStockMovementResponse(BaseModel):
     created_at: datetime
     recipe_name: str
     model_config = {"from_attributes": True}
+
+
+# ── Chaves de acesso do assistente ────────────────────────────────────────────
+
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class ApiKeyResponse(BaseModel):
+    id: int
+    name: str
+    key_prefix: str
+    created_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
+    active: bool = True
+
+
+class ApiKeyCreated(ApiKeyResponse):
+    key: str  # mostrada uma única vez
+
+
+# ── Assistente de lançamento de compras (acessado só com a chave) ────────────
+
+class AssistantIngredient(BaseModel):
+    id: int
+    name: str
+    unit: str
+    unit_cost: float
+    yield_percentage: float = 100.0
+
+
+class AssistantSupplierInput(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    cnpj: Optional[str] = None
+
+
+class AssistantSupplier(BaseModel):
+    id: int
+    name: str
+    cnpj: Optional[str] = None
+    created: bool = False
+
+
+class AssistantPurchaseSummary(BaseModel):
+    id: int
+    date: date
+    supplier: Optional[str] = None
+    document: Optional[str] = None
+    total: float = 0.0
+
+
+class AliasInput(BaseModel):
+    supplier_id: int
+    note_text: str = Field(min_length=1, max_length=300)
+    ingredient_id: int
+    factor: float = Field(gt=0)
+    note_unit: Optional[str] = Field(default=None, max_length=20)
+    comment: Optional[str] = None
+
+
+class AliasResponse(BaseModel):
+    id: int
+    supplier_id: int
+    note_text: str
+    ingredient_id: int
+    ingredient_name: str
+    ingredient_unit: str
+    factor: float
+    note_unit: Optional[str] = None
+    comment: Optional[str] = None

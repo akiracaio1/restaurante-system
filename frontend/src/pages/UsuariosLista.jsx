@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { usuariosAPI } from '../api'
+import { usuariosAPI, chavesAPI } from '../api'
 import { useAuth } from '../context/AuthContext'
 
 const ROLE_LABEL = { master: 'Master', operacao: 'Operação' }
@@ -12,6 +12,10 @@ export default function UsuariosLista() {
   const [success, setSuccess] = useState('')
   const [saving, setSaving]   = useState(false)
   const [form, setForm]       = useState({ email: '', password: '', role: 'operacao' })
+  const [keys, setKeys]       = useState([])
+  const [keyName, setKeyName] = useState('Assistente de compras')
+  const [newKey, setNewKey]   = useState(null)
+  const [copied, setCopied]   = useState(false)
 
   async function load() {
     try {
@@ -25,7 +29,51 @@ export default function UsuariosLista() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  async function loadKeys() {
+    try {
+      const { data } = await chavesAPI.listar()
+      setKeys(data)
+    } catch {
+      setError('Erro ao carregar as chaves de acesso.')
+    }
+  }
+
+  useEffect(() => { load(); loadKeys() }, [])
+
+  async function createKey(e) {
+    e.preventDefault()
+    setError('')
+    if (!keyName.trim()) return setError('Dê um nome para a chave.')
+    try {
+      const { data } = await chavesAPI.criar({ name: keyName.trim() })
+      setNewKey(data)
+      setCopied(false)
+      await loadKeys()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Erro ao gerar a chave.')
+    }
+  }
+
+  async function revokeKey(k) {
+    if (!window.confirm(`Revogar a chave "${k.name}"? Quem usa essa chave perde o acesso na hora.`)) return
+    try {
+      await chavesAPI.revogar(k.id)
+      if (newKey?.id === k.id) setNewKey(null)
+      flash(setSuccess, 'Chave revogada.')
+      await loadKeys()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Erro ao revogar a chave.')
+    }
+  }
+
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(newKey.key)
+      setCopied(true)
+    } catch {
+      setError('Não consegui copiar automaticamente. Selecione a chave e copie com Ctrl+C.')
+    }
+  }
 
   function flash(setter, msg) {
     setter(msg)
@@ -123,6 +171,57 @@ export default function UsuariosLista() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="form-card" style={{ maxWidth: '860px', marginBottom: '1.5rem' }}>
+        <p className="section-title">🤖 Assistente de compras</p>
+        <p style={{ fontSize: '.85rem', color: 'var(--muted)', margin: '0 0 .75rem' }}>
+          A chave de acesso permite que o assistente (Claude) lance compras a partir de fotos de notas.
+          Ela só consegue <strong>ler os ingredientes (nome, unidade e custo atual), cadastrar fornecedores e lançar compras e vínculos de itens</strong>.
+          Não vê usuários, receitas nem preços de venda, não apaga nada e pode ser revogada a qualquer momento.
+        </p>
+
+        {newKey && (
+          <div className="alert alert-success" style={{ wordBreak: 'break-all' }}>
+            <strong>Chave gerada. Copie agora: ela não será mostrada de novo.</strong>
+            <div style={{ fontFamily: 'monospace', margin: '.5rem 0' }}>{newKey.key}</div>
+            <button type="button" className="btn btn-sm btn-outline" onClick={copyKey}>
+              {copied ? '✓ Copiada' : 'Copiar'}
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={createKey} style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="form-group" style={{ flex: 1, minWidth: '220px', margin: 0 }}>
+            <label htmlFor="keyName">Nome da chave</label>
+            <input id="keyName" value={keyName} onChange={e => setKeyName(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-secondary">+ Gerar chave</button>
+        </form>
+
+        {keys.length > 0 && (
+          <table className="ing-table" style={{ marginTop: '1rem' }}>
+            <thead>
+              <tr><th>Nome</th><th>Chave</th><th>Criada em</th><th>Último uso</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              {keys.map(k => (
+                <tr key={k.id} style={k.active ? undefined : { opacity: .55 }}>
+                  <td style={{ fontWeight: 600 }}>{k.name}</td>
+                  <td style={{ fontFamily: 'monospace' }}>{k.key_prefix}…</td>
+                  <td>{k.created_at ? new Date(k.created_at + 'Z').toLocaleDateString('pt-BR') : '—'}</td>
+                  <td>{k.last_used_at ? new Date(k.last_used_at + 'Z').toLocaleString('pt-BR') : 'nunca'}</td>
+                  <td>{k.active ? 'Ativa' : 'Revogada'}</td>
+                  <td>
+                    {k.active && (
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => revokeKey(k)}>Revogar</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {loading ? (
