@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { estoqueAPI, receitasAPI } from '../api'
-
-const fmtQty = (v) => Number(v).toFixed(3).replace('.', ',')
+import { fmtQty } from '../utils/format'
 
 function statusInfo(qty, min) {
   if (min <= 0) return { label: '🟢 OK', cls: 'badge-green' }

@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { estoqueAPI } from '../api'
+import { fmtQty } from '../utils/format'
 
 const DRAFT_KEY = 'inventario-rascunho'
-const fmtQty = (v) => Number(v).toFixed(3).replace('.', ',')
 
 function parseCount(text) {
   const t = String(text ?? '').trim().replace(',', '.')

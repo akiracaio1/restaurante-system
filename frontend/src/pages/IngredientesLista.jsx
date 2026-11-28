@@ -2,9 +2,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ingredientesAPI } from '../api'
 import { useAuth } from '../context/AuthContext'
+import { fmtQty as fmtNum } from '../utils/format'
 
 const fmt = (v, d = 2) => `R$ ${Number(v).toFixed(d).replace('.', ',')}`
-const fmtNum = (v) => Number(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',')
 
 function yieldClass(pct) {
   if (pct > 100) return 'boost'

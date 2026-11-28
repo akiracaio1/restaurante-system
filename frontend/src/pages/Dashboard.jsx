@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ingredientesAPI, receitasAPI, estoqueAPI } from '../api'
 import { useAuth } from '../context/AuthContext'
+import { fmtQty } from '../utils/format'
 
 const fmt    = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`
 const fmtPct = (v) => `${Number(v).toFixed(1)}%`
@@ -162,7 +163,7 @@ export default function Dashboard() {
       {lowStock.length > 0 && (
         <div className="alert alert-error" style={{ marginBottom: 0 }}>
           ⚠️ <strong>Estoque abaixo do mínimo:</strong>{' '}
-          {lowStock.slice(0, 6).map(s => `${s.name} (${Number(s.qty).toFixed(1).replace('.', ',')} de ${Number(s.min).toFixed(1).replace('.', ',')} ${s.unit})`).join(' · ')}
+          {lowStock.slice(0, 6).map(s => `${s.name} (${fmtQty(s.qty)} de ${fmtQty(s.min)} ${s.unit})`).join(' · ')}
           {lowStock.length > 6 && ` · e mais ${lowStock.length - 6}`}{' '}
           <Link to="/estoque" style={{ color: 'inherit', fontWeight: 700 }}>Ver estoque →</Link>
         </div>
