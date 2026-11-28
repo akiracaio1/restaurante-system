@@ -386,6 +386,7 @@ class PurchaseItemResponse(BaseModel):
 
 class PurchaseItemHistoryResponse(BaseModel):
     id: int
+    purchase_id: int
     ingredient_id: int
     ingredient_name: str
     quantity: float

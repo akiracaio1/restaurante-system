@@ -246,12 +246,13 @@ async def ingredient_purchase_history(
             selectinload(models.PurchaseItem.ingredient),
             selectinload(models.PurchaseItem.purchase).selectinload(models.Purchase.supplier_entity),
         )
-        .order_by(models.Purchase.date.asc())
+        .order_by(models.Purchase.date.asc(), models.Purchase.id.asc(), models.PurchaseItem.id.asc())
     )
     items = result.scalars().all()
     return [
         schemas.PurchaseItemHistoryResponse(
             id=i.id,
+            purchase_id=i.purchase_id,
             ingredient_id=i.ingredient_id,
             ingredient_name=i.ingredient.name if i.ingredient else '',
             quantity=i.quantity,

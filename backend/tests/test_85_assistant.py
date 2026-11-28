@@ -246,6 +246,18 @@ async def test_same_note_cannot_be_posted_twice(world, key, supplier, ingredient
     assert (await c.post("/api/assistente/compras", headers=akey(key), json=no_doc)).status_code == 201
 
 
+async def test_cost_history_points_to_its_purchase_and_has_a_stable_order(world, key, supplier, ingredients):
+    c, h = world.client, world.auth("owner")
+    hist = (await c.get(f"/api/compras/historico/{ingredients['Salmão limpo']}", headers=h)).json()
+    assert len(hist) >= 3                                       # várias compras no mesmo dia (23/11)
+    purchases = {p["id"]: p for p in (await c.get("/api/compras/", headers=h)).json()}
+    for row in hist:
+        p = purchases[row["purchase_id"]]                       # cada linha diz de qual compra veio
+        assert any(i["id"] == row["id"] for i in p["items"]) and str(p["date"]) == row["purchase_date"]
+    keys = [(r["purchase_date"], r["purchase_id"], r["id"]) for r in hist]
+    assert keys == sorted(keys)                                 # mesma data: ordem de lançamento, sempre a mesma
+
+
 async def test_recent_purchases_help_detect_notes_already_posted(world, key):
     rows = (await world.client.get("/api/assistente/compras?limit=50", headers=akey(key))).json()
     assert {"id", "date", "supplier", "document", "total"} == set(rows[0])
