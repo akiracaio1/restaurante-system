@@ -314,6 +314,33 @@ class RecipeStockMovement(Base):
     recipe = relationship("Recipe")
 
 
+class InventoryCount(Base):
+    """Contagem física de um dia. A contagem é feita antes das entregas daquele dia."""
+    __tablename__ = "inventory_counts"
+    __table_args__ = (UniqueConstraint("user_id", "count_date", name="uq_inventory_count_day"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    count_date = Column(Date, nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class InventoryCountItem(Base):
+    """Quantidade contada (ingrediente ou receita), inclusive quando bateu com o sistema."""
+    __tablename__ = "inventory_count_items"
+    __table_args__ = (
+        UniqueConstraint("count_id", "ingredient_id", name="uq_count_ingredient"),
+        UniqueConstraint("count_id", "recipe_id", name="uq_count_recipe"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    count_id = Column(Integer, ForeignKey("inventory_counts.id", ondelete="CASCADE"), nullable=False, index=True)
+    ingredient_id = Column(Integer, ForeignKey("ingredients.id", ondelete="CASCADE"), nullable=True, index=True)
+    recipe_id = Column(Integer, ForeignKey("recipes.id", ondelete="CASCADE"), nullable=True, index=True)
+    quantity = Column(Float, nullable=False)
+
+
 class ApiKey(Base):
     """Chave de acesso restrita do assistente (lançamento de compras). Só o hash é guardado."""
     __tablename__ = "api_keys"

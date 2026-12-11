@@ -20,6 +20,7 @@ import FornecedoresLista from './pages/FornecedoresLista'
 import FornecedorDetalhe from './pages/FornecedorDetalhe'
 import EstoqueLista from './pages/EstoqueLista'
 import EstoqueInventario from './pages/EstoqueInventario'
+import EstoqueValor from './pages/EstoqueValor'
 import IngredienteHistorico from './pages/IngredienteHistorico'
 import UsuariosLista from './pages/UsuariosLista'
 
@@ -62,6 +63,7 @@ export default function App() {
                       <Route path="/fornecedores/:id"          element={master(<FornecedorDetalhe />)} />
                       <Route path="/estoque"                   element={master(<EstoqueLista />)} />
                       <Route path="/estoque/inventario"        element={master(<EstoqueInventario />)} />
+                      <Route path="/estoque/valor"             element={master(<EstoqueValor />)} />
                       <Route path="/usuarios"                  element={master(<UsuariosLista />)} />
 
                       {/* Consulta de receita (somente leitura) */}

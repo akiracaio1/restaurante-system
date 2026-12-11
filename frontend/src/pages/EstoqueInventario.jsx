@@ -1,9 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { estoqueAPI } from '../api'
-import { fmtQty } from '../utils/format'
+import { fmtQty, fmtDate } from '../utils/format'
 
 const DRAFT_KEY = 'inventario-rascunho'
+
+const today = () => {
+  const d = new Date()
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
 
 function parseCount(text) {
   const t = String(text ?? '').trim().replace(',', '.')
@@ -38,6 +43,7 @@ export default function EstoqueInventario() {
   const [error, setError]               = useState('')
   const [saving, setSaving]             = useState(false)
   const [result, setResult]             = useState(null)
+  const [countDate, setCountDate]       = useState(today)
 
   async function load() {
     try {
@@ -104,11 +110,13 @@ export default function EstoqueInventario() {
   async function save() {
     if (invalid.length) return setError('Corrija os valores marcados em vermelho (use números, sem negativos).')
     if (!filled.length) return
-    const msg = `Salvar o inventário?\n\n${changed.length} item(ns) serão alterados e ${filled.length - changed.length} já estavam corretos.\nItens em branco não serão alterados.`
+    if (!countDate || countDate > today()) return setError('Informe a data da contagem (hoje ou antes).')
+    const msg = `Salvar a contagem de ${fmtDate(countDate)}?\n\n${changed.length} item(ns) serão alterados e ${filled.length - changed.length} já estavam corretos.\nItens em branco não serão alterados.`
     if (!window.confirm(msg)) return
     try {
       setSaving(true)
       const { data } = await estoqueAPI.inventario({
+        count_date: countDate,
         items: filled.map(r => ({ type: r.type, id: r.id, quantity: parsed[r.key].value })),
       })
       try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignora */ }
@@ -134,7 +142,7 @@ export default function EstoqueInventario() {
       <div>
         <h1 className="page-title">📋 Inventário de estoque</h1>
         <p className="page-subtitle">
-          Digite a quantidade contada de cada item e salve tudo de uma vez. Itens em branco não são alterados.
+          Digite a quantidade contada antes das entregas do dia. Item zerado: digite 0. Em branco não é alterado.
         </p>
       </div>
       <Link to="/estoque" className="btn btn-ghost">← Voltar ao Estoque</Link>
@@ -146,7 +154,7 @@ export default function EstoqueInventario() {
       <div>
         {header}
         <div className="alert alert-success">
-          ✓ Inventário salvo: <strong>{result.updated}</strong> item(ns) atualizado(s)
+          ✓ Contagem de {fmtDate(result.count_date)} salva: <strong>{result.updated}</strong> item(ns) atualizado(s)
           {result.unchanged > 0 && <>, {result.unchanged} já estava(m) correto(s)</>}.
         </div>
         {result.changes.length > 0 && (
@@ -160,7 +168,14 @@ export default function EstoqueInventario() {
                   <tr key={`${c.type}-${c.id}`}>
                     <td style={{ fontWeight: 600 }}>{c.type === 'receita' ? '🍳' : '🥬'} {c.name}</td>
                     <td style={{ color: 'var(--muted)' }}>{fmtQty(c.before)} {c.unit}</td>
-                    <td style={{ fontWeight: 700 }}>{fmtQty(c.after)} {c.unit}</td>
+                    <td style={{ fontWeight: 700 }}>
+                      {fmtQty(c.after)} {c.unit}
+                      {c.purchased_after > 0 && (
+                        <span style={{ display: 'block', fontWeight: 400, fontSize: '.8rem', color: 'var(--muted)' }}>
+                          + {fmtQty(c.purchased_after)} comprado depois
+                        </span>
+                      )}
+                    </td>
                     <td><Diff value={c.after} current={c.before} /></td>
                   </tr>
                 ))}
@@ -248,6 +263,10 @@ export default function EstoqueInventario() {
       ) : (
         <>
           <div className="toolbar">
+            <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', whiteSpace: 'nowrap' }}>
+              Data da contagem
+              <input type="date" value={countDate} max={today()} onChange={e => setCountDate(e.target.value)} />
+            </label>
             <div className="search-wrapper">
               <span className="search-icon">🔍</span>
               <input

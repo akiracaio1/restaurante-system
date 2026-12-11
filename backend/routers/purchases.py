@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -193,24 +193,40 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
         if not is_backdated:
             ingredient.unit_cost = unit_cost
 
-        stock_result = await db.execute(
-            select(models.Stock).where(
-                models.Stock.user_id == account_id,
-                models.Stock.ingredient_id == item_data.ingredient_id,
+        # Nota com data anterior a uma contagem já salva: a mercadoria foi contada,
+        # somar de novo duplicaria o estoque.
+        counted_on = await db.scalar(
+            select(func.max(models.InventoryCount.count_date))
+            .join(models.InventoryCountItem, models.InventoryCountItem.count_id == models.InventoryCount.id)
+            .where(
+                models.InventoryCount.user_id == account_id,
+                models.InventoryCountItem.ingredient_id == item_data.ingredient_id,
+                models.InventoryCount.count_date > data.date,
             )
         )
-        stock = stock_result.scalar_one_or_none()
-        if stock:
-            stock.quantity += qty_base
-            stock.updated_at = datetime.utcnow()
-        else:
-            stock = models.Stock(
-                user_id=account_id,
-                ingredient_id=item_data.ingredient_id,
-                quantity=qty_base,
-                updated_at=datetime.utcnow(),
+        movement_notes = item_data.notes
+        if counted_on is None:
+            stock_result = await db.execute(
+                select(models.Stock).where(
+                    models.Stock.user_id == account_id,
+                    models.Stock.ingredient_id == item_data.ingredient_id,
+                )
             )
-            db.add(stock)
+            stock = stock_result.scalar_one_or_none()
+            if stock:
+                stock.quantity += qty_base
+                stock.updated_at = datetime.utcnow()
+            else:
+                stock = models.Stock(
+                    user_id=account_id,
+                    ingredient_id=item_data.ingredient_id,
+                    quantity=qty_base,
+                    updated_at=datetime.utcnow(),
+                )
+                db.add(stock)
+        else:
+            skipped = f"Anterior à contagem de {counted_on:%d/%m}: não somou no estoque"
+            movement_notes = f"{movement_notes} · {skipped}" if movement_notes else skipped
 
         movement = models.StockMovement(
             user_id=account_id,
@@ -219,7 +235,7 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
             quantity=item_data.quantity,
             reason='compra',
             purchase_item_id=item.id,
-            notes=item_data.notes,
+            notes=movement_notes,
         )
         db.add(movement)
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { estoqueAPI, receitasAPI } from '../api'
 import { fmtQty } from '../utils/format'
+import { fmtBRL } from './EstoqueValor'
 
 function statusInfo(qty, min) {
   if (min <= 0) return { label: '🟢 OK', cls: 'badge-green' }
@@ -14,6 +15,7 @@ export default function EstoqueLista() {
   const [view, setView]           = useState('ingredientes')
   const [ingItems, setIngItems]   = useState([])
   const [recItems, setRecItems]   = useState([])
+  const [valor, setValor]         = useState(null)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState('')
   const [success, setSuccess]     = useState('')
@@ -34,6 +36,8 @@ export default function EstoqueLista() {
       ])
       setIngItems(ings)
       setRecItems(recs)
+      // o valor é um extra: se falhar, a lista continua funcionando
+      estoqueAPI.valor().then(r => setValor(r.data)).catch(() => setValor(null))
     } catch {
       setError('Erro ao carregar estoque.')
     } finally {
@@ -114,6 +118,24 @@ export default function EstoqueLista() {
         </div>
         <Link to="/estoque/inventario" className="btn btn-primary">📋 Inventário</Link>
       </div>
+
+      {valor && (
+        <Link to="/estoque/valor" className="card" style={{
+          display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem',
+          marginBottom: '1rem', padding: '1rem 1.25rem', textDecoration: 'none', color: 'inherit',
+        }}>
+          <span>
+            <span style={{ display: 'block', color: 'var(--muted)', fontSize: '.85rem' }}>💰 Valor do estoque</span>
+            <strong style={{ fontSize: '1.6rem' }}>{fmtBRL(valor.total)}</strong>
+            {valor.never_counted > 0 && (
+              <span style={{ display: 'block', color: '#e74c3c', fontSize: '.85rem' }}>
+                Acima do real: {valor.never_counted} item(ns) nunca contados
+              </span>
+            )}
+          </span>
+          <span style={{ color: 'var(--orange)', fontWeight: 700 }}>Ver por item →</span>
+        </Link>
+      )}
 
       {error   && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}

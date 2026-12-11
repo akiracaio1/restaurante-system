@@ -447,6 +447,7 @@ class InventoryItemInput(BaseModel):
 class InventoryInput(BaseModel):
     items: List[InventoryItemInput] = Field(min_length=1, max_length=2000)
     notes: Optional[str] = None
+    count_date: Optional[date] = None  # vazio = hoje (Manaus)
 
 
 class InventoryChange(BaseModel):
@@ -455,13 +456,37 @@ class InventoryChange(BaseModel):
     name: str
     unit: str
     before: float
-    after: float
+    after: float                   # quantidade contada
+    purchased_after: float = 0.0   # comprado na data da contagem ou depois (soma ao contado)
 
 
 class InventoryResponse(BaseModel):
     updated: int
     unchanged: int
+    count_date: date
     changes: List[InventoryChange] = []
+
+
+class StockValueItem(BaseModel):
+    type: str
+    id: int
+    name: str
+    unit: str
+    quantity: float
+    value: float
+    unit_value: float
+    oldest_date: Optional[date] = None   # compra mais antiga que ainda está no estoque
+    estimated_quantity: float = 0.0      # parte sem compra registrada que a cubra
+    last_count_date: Optional[date] = None
+
+
+class StockValueResponse(BaseModel):
+    total: float
+    ingredients_total: float
+    recipes_total: float
+    last_count_date: Optional[date] = None
+    never_counted: int
+    items: List[StockValueItem] = []
 
 
 class StockMovementResponse(BaseModel):

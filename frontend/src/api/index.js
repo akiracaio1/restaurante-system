@@ -101,6 +101,7 @@ export const comprasAPI = {
 
 export const estoqueAPI = {
   listar:        ()                   => api.get('/estoque/'),
+  valor:         ()                   => api.get('/estoque/valor'),
   ajustar:       (ingredientId, data) => api.put(`/estoque/${ingredientId}`, data),
   movimentacoes: (ingredientId)       => api.get(`/estoque/movimentacoes/${ingredientId}`),
   inventario:            (data)            => api.post('/estoque/inventario', data),
