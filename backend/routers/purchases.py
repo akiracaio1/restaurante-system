@@ -154,7 +154,27 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
 
         qty_base = convert_to_base(item_data.quantity, item_data.unit, ingredient.unit)
         unit_cost = effective_price / qty_base
-        previous_unit_cost = ingredient.unit_cost
+
+        # Nota antiga lançada depois não pode trocar o custo atual por um preço velho:
+        # vale a compra de data mais recente (na mesma data, a última lançada).
+        same_ingredient = (
+            models.Purchase.user_id == account_id,
+            models.PurchaseItem.ingredient_id == item_data.ingredient_id,
+        )
+        is_backdated = await db.scalar(
+            select(models.PurchaseItem.id).join(models.Purchase)
+            .where(*same_ingredient, models.Purchase.date > data.date).limit(1)
+        ) is not None
+        if is_backdated:
+            # "antes" = o preço que valia na data desta nota, e não o de hoje
+            previous_unit_cost = await db.scalar(
+                select(models.PurchaseItem.unit_cost).join(models.Purchase)
+                .where(*same_ingredient, models.Purchase.date <= data.date, models.Purchase.id != purchase.id)
+                .order_by(models.Purchase.date.desc(), models.Purchase.id.desc(), models.PurchaseItem.id.desc())
+                .limit(1)
+            )
+        else:
+            previous_unit_cost = ingredient.unit_cost
 
         item = models.PurchaseItem(
             purchase_id=purchase.id,
@@ -170,7 +190,8 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
         db.add(item)
         await db.flush()
 
-        ingredient.unit_cost = unit_cost
+        if not is_backdated:
+            ingredient.unit_cost = unit_cost
 
         stock_result = await db.execute(
             select(models.Stock).where(
