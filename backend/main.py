@@ -18,6 +18,7 @@ from routers import users as users_router
 from routers import api_keys as api_keys_router
 from routers import assistant as assistant_router
 from routers import notes as notes_router
+from routers import mcp as mcp_router
 import models  # noqa: F401 — registers all models before create_all
 
 logging.basicConfig(level=logging.INFO)
@@ -201,6 +202,7 @@ app.include_router(api_keys_router.router, prefix="/api/chaves", tags=["Chaves d
 app.include_router(assistant_router.router, prefix="/api/assistente", tags=["Assistente de compras"])
 app.include_router(notes_router.assistant, prefix="/api/assistente/notas", tags=["Assistente de compras"])
 app.include_router(notes_router.master, prefix="/api/notas", tags=["Notas a aprovar"])
+app.include_router(mcp_router.router, prefix="/api/mcp", tags=["Conector MCP"])
 
 
 @app.get("/api/saude")

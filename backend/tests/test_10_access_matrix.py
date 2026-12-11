@@ -215,7 +215,7 @@ async def test_operacao_is_denied_on_every_other_route(world):
             kwargs = {"json": {}} if m in ("POST", "PUT", "PATCH") else {}
             r = await c.request(m, url, headers=world.auth("operacao"), **kwargs)
             # rotas do assistente só aceitam a chave de acesso: um login (qualquer perfil) é "sem credencial"
-            expected = 401 if path.startswith("/api/assistente/") else 403
+            expected = 401 if path.startswith("/api/assistente/") or path == "/api/mcp" else 403
             assert r.status_code == expected, f"Operação em {m} {path} -> {r.status_code}: {r.text[:120]}"
             anon = await c.request(m, url, **kwargs)
             assert anon.status_code == 401, f"sem login em {m} {path} -> {anon.status_code}"
