@@ -24,7 +24,7 @@ def hash_key(key: str) -> str:
 def _to_response(k: models.ApiKey) -> dict:
     return {
         "id": k.id, "name": k.name, "key_prefix": k.key_prefix, "created_at": k.created_at,
-        "last_used_at": k.last_used_at, "revoked_at": k.revoked_at, "active": k.revoked_at is None,
+        "last_used_at": k.last_used_at, "revoked_at": k.revoked_at, "active": k.revoked_at is None, "scope": k.scope,
     }
 
 
@@ -53,7 +53,7 @@ async def create_key(
     key = "rp_" + secrets.token_urlsafe(32)
     row = models.ApiKey(
         user_id=current_user.account_id, created_by=current_user.id, name=data.name.strip(),
-        key_prefix=key[:11], key_hash=hash_key(key),
+        key_prefix=key[:11], key_hash=hash_key(key), scope=data.scope,
     )
     db.add(row)
     await db.commit()

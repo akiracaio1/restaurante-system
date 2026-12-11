@@ -24,6 +24,14 @@ export const authAPI = {
   me:    ()     => api.get('/auth/me'),
 }
 
+export const notasAPI = {
+  listar:  (status)     => api.get('/notas', { params: { status } }),
+  arquivo: (id)         => api.get(`/notas/${id}/arquivo`, { responseType: 'blob' }),
+  aprovar: (id, data)   => api.post(`/notas/${id}/aprovar`, data),
+  recusar: (id, reason) => api.post(`/notas/${id}/recusar`, { reason }),
+  reabrir: (id)         => api.post(`/notas/${id}/reabrir`),
+}
+
 export const chavesAPI = {
   listar:  ()     => api.get('/chaves/'),
   criar:   (data) => api.post('/chaves/', data),

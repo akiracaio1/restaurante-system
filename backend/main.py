@@ -17,6 +17,7 @@ from routers import suppliers as suppliers_router
 from routers import users as users_router
 from routers import api_keys as api_keys_router
 from routers import assistant as assistant_router
+from routers import notes as notes_router
 import models  # noqa: F401 — registers all models before create_all
 
 logging.basicConfig(level=logging.INFO)
@@ -33,6 +34,7 @@ _NEW_COLUMNS = [
     "ALTER TABLE recipes ADD COLUMN stock_unit VARCHAR(30) DEFAULT 'porção'",
     "ALTER TABLE recipes ADD COLUMN min_stock FLOAT NOT NULL DEFAULT 0",
     "ALTER TABLE purchases ADD COLUMN document VARCHAR(60)",
+    "ALTER TABLE api_keys ADD COLUMN scope VARCHAR(20) NOT NULL DEFAULT 'total'",
     "ALTER TABLE purchases ADD COLUMN tax FLOAT DEFAULT 0.0",
     "ALTER TABLE purchases ADD COLUMN freight FLOAT DEFAULT 0.0",
     "ALTER TABLE purchase_items ADD COLUMN allocated_extra FLOAT DEFAULT 0.0",
@@ -197,6 +199,8 @@ app.include_router(suppliers_router.router, prefix="/api/fornecedores", tags=["F
 app.include_router(users_router.router, prefix="/api/usuarios", tags=["Usuários"])
 app.include_router(api_keys_router.router, prefix="/api/chaves", tags=["Chaves de acesso"])
 app.include_router(assistant_router.router, prefix="/api/assistente", tags=["Assistente de compras"])
+app.include_router(notes_router.assistant, prefix="/api/assistente/notas", tags=["Assistente de compras"])
+app.include_router(notes_router.master, prefix="/api/notas", tags=["Notas a aprovar"])
 
 
 @app.get("/api/saude")

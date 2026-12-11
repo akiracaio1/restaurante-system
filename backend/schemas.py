@@ -501,6 +501,7 @@ class RecipeStockMovementResponse(BaseModel):
 
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    scope: Literal["total", "propostas"] = "total"
 
 
 class ApiKeyResponse(BaseModel):
@@ -511,6 +512,7 @@ class ApiKeyResponse(BaseModel):
     last_used_at: Optional[datetime] = None
     revoked_at: Optional[datetime] = None
     active: bool = True
+    scope: str = "total"
 
 
 class ApiKeyCreated(ApiKeyResponse):
@@ -577,3 +579,60 @@ class AliasResponse(BaseModel):
     factor: float
     note_unit: Optional[str] = None
     comment: Optional[str] = None
+
+
+# ── Notas recebidas e propostas de compra ────────────────────────────────────
+
+Unit = Literal["kg", "g", "L", "ml", "unidade", "pacote"]
+
+
+class NoteInput(BaseModel):
+    source_id: str = Field(min_length=1, max_length=200)
+    content_type: Literal["image/jpeg", "image/png", "image/webp", "application/pdf"]
+    content_base64: str = Field(min_length=1, max_length=4_200_000)
+    received_at: Optional[datetime] = None
+    sender: Optional[str] = Field(default=None, max_length=120)
+    caption: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ProposalItem(BaseModel):
+    note_text: str = Field(min_length=1, max_length=300)   # como o item está escrito na nota
+    ingredient_id: Optional[int] = None
+    new_name: Optional[str] = Field(default=None, max_length=200)  # ingrediente que ainda não existe
+    quantity: float = Field(gt=0)                          # já convertida para `unit`
+    unit: Unit
+    total_price: float = Field(ge=0)
+    note_quantity: Optional[float] = Field(default=None, gt=0)    # quantidade como veio na nota
+    note_unit: Optional[str] = Field(default=None, max_length=20)
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class Proposal(BaseModel):
+    date: date
+    supplier_name: str = Field(min_length=1, max_length=200)
+    supplier_cnpj: Optional[str] = Field(default=None, max_length=30)
+    document: Optional[str] = Field(default=None, max_length=60)
+    freight: float = Field(default=0.0, ge=0)
+    tax: float = Field(default=0.0, ge=0)
+    note_total: Optional[float] = Field(default=None, ge=0)       # total impresso, para conferência
+    items: List[ProposalItem] = Field(min_length=1, max_length=100)
+    left_out: Optional[str] = Field(default=None, max_length=1000)  # itens da nota que não entram no estoque
+    doubts: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ReasonInput(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class NoteResponse(BaseModel):
+    id: int
+    source_id: str
+    status: str
+    received_at: datetime
+    sender: Optional[str] = None
+    caption: Optional[str] = None
+    content_type: str
+    proposal: Optional[Proposal] = None
+    reason: Optional[str] = None
+    purchase_id: Optional[int] = None
+    already_posted: bool = False   # já existe compra com este número de nota neste fornecedor

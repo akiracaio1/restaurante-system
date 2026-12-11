@@ -54,6 +54,13 @@ async def get_assistant_context(
     return AssistantContext(db=db, account_id=key.user_id, key=key)
 
 
+async def get_full_context(ctx: AssistantContext = Depends(get_assistant_context)) -> AssistantContext:
+    """Rotas que gravam no restaurante: a chave 'só propostas' não passa daqui."""
+    if ctx.key.scope != "total":
+        raise HTTPException(403, "Esta chave só envia notas e propostas; quem lança é o Master")
+    return ctx
+
+
 def _norm_text(text: str) -> str:
     return " ".join(text.upper().split())
 
@@ -78,7 +85,7 @@ async def list_ingredients(ctx: AssistantContext = Depends(get_assistant_context
 
 @router.post("/ingredientes", response_model=schemas.AssistantIngredientResult)
 async def find_or_create_ingredient(
-    data: schemas.AssistantIngredientInput, ctx: AssistantContext = Depends(get_assistant_context)
+    data: schemas.AssistantIngredientInput, ctx: AssistantContext = Depends(get_full_context)
 ):
     """Devolve o ingrediente de mesmo nome (sem diferenciar maiúsculas) ou cadastra um novo."""
     name = " ".join(data.name.split())
@@ -112,7 +119,7 @@ async def list_suppliers(ctx: AssistantContext = Depends(get_assistant_context))
 
 @router.post("/fornecedores", response_model=schemas.AssistantSupplier)
 async def find_or_create_supplier(
-    data: schemas.AssistantSupplierInput, ctx: AssistantContext = Depends(get_assistant_context)
+    data: schemas.AssistantSupplierInput, ctx: AssistantContext = Depends(get_full_context)
 ):
     """Devolve o fornecedor existente (mesmo CNPJ ou mesmo nome) ou cria um novo."""
     existing = (await ctx.db.execute(
@@ -148,7 +155,7 @@ async def recent_purchases(limit: int = 50, ctx: AssistantContext = Depends(get_
 
 
 @router.post("/compras", response_model=schemas.PurchaseResponse, status_code=201)
-async def create_purchase(data: schemas.PurchaseCreate, ctx: AssistantContext = Depends(get_assistant_context)):
+async def create_purchase(data: schemas.PurchaseCreate, ctx: AssistantContext = Depends(get_full_context)):
     purchase_id = await create_purchase_record(ctx.db, ctx.account_id, data)
     result = await ctx.db.execute(
         select(models.Purchase)
@@ -183,7 +190,7 @@ async def list_aliases(supplier_id: Optional[int] = None, ctx: AssistantContext 
 
 
 @router.put("/vinculos", response_model=schemas.AliasResponse)
-async def upsert_alias(data: schemas.AliasInput, ctx: AssistantContext = Depends(get_assistant_context)):
+async def upsert_alias(data: schemas.AliasInput, ctx: AssistantContext = Depends(get_full_context)):
     db = ctx.db
     supplier = (await db.execute(
         select(models.Supplier).where(models.Supplier.id == data.supplier_id, models.Supplier.user_id == ctx.account_id)
@@ -224,7 +231,7 @@ async def upsert_alias(data: schemas.AliasInput, ctx: AssistantContext = Depends
 
 
 @router.delete("/vinculos/{alias_id}", status_code=204)
-async def delete_alias(alias_id: int, ctx: AssistantContext = Depends(get_assistant_context)):
+async def delete_alias(alias_id: int, ctx: AssistantContext = Depends(get_full_context)):
     alias = (await ctx.db.execute(
         select(models.PurchaseAlias).where(
             models.PurchaseAlias.id == alias_id, models.PurchaseAlias.user_id == ctx.account_id

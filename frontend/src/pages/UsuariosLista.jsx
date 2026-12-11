@@ -14,6 +14,7 @@ export default function UsuariosLista() {
   const [form, setForm]       = useState({ email: '', password: '', role: 'operacao' })
   const [keys, setKeys]       = useState([])
   const [keyName, setKeyName] = useState('Assistente de compras')
+  const [keyScope, setKeyScope] = useState('propostas')
   const [newKey, setNewKey]   = useState(null)
   const [copied, setCopied]   = useState(false)
 
@@ -45,7 +46,7 @@ export default function UsuariosLista() {
     setError('')
     if (!keyName.trim()) return setError('Dê um nome para a chave.')
     try {
-      const { data } = await chavesAPI.criar({ name: keyName.trim() })
+      const { data } = await chavesAPI.criar({ name: keyName.trim(), scope: keyScope })
       setNewKey(data)
       setCopied(false)
       await loadKeys()
@@ -179,6 +180,7 @@ export default function UsuariosLista() {
           A chave de acesso permite que o assistente (Claude) lance compras a partir de fotos de notas.
           Ela só consegue <strong>ler os ingredientes (nome, unidade e custo atual), cadastrar ingredientes novos e fornecedores, e lançar compras e vínculos de itens</strong>.
           Não vê usuários, receitas nem preços de venda, não apaga nada e pode ser revogada a qualquer momento.
+          A chave <strong>só propostas</strong> não lança nada: ela envia a nota e a proposta, e você aprova em Compras.
         </p>
 
         {newKey && (
@@ -196,6 +198,13 @@ export default function UsuariosLista() {
             <label htmlFor="keyName">Nome da chave</label>
             <input id="keyName" value={keyName} onChange={e => setKeyName(e.target.value)} />
           </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label htmlFor="keyScope">Permissão</label>
+            <select id="keyScope" value={keyScope} onChange={e => setKeyScope(e.target.value)}>
+              <option value="propostas">Só propostas (você aprova)</option>
+              <option value="total">Lança direto</option>
+            </select>
+          </div>
           <button type="submit" className="btn btn-secondary">+ Gerar chave</button>
         </form>
 
@@ -207,7 +216,7 @@ export default function UsuariosLista() {
             <tbody>
               {keys.map(k => (
                 <tr key={k.id} style={k.active ? undefined : { opacity: .55 }}>
-                  <td style={{ fontWeight: 600 }}>{k.name}</td>
+                  <td style={{ fontWeight: 600 }}>{k.name}{k.scope === 'propostas' && <span className="badge badge-unit"> só propostas</span>}</td>
                   <td style={{ fontFamily: 'monospace' }}>{k.key_prefix}…</td>
                   <td>{k.created_at ? new Date(k.created_at + 'Z').toLocaleDateString('pt-BR') : '—'}</td>
                   <td>{k.last_used_at ? new Date(k.last_used_at + 'Z').toLocaleString('pt-BR') : 'nunca'}</td>

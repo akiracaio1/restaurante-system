@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { comprasAPI } from '../api'
+import { comprasAPI, notasAPI } from '../api'
 import { fmtMoney as fmt, fmtDate } from '../utils/format'
 import CompraDetalheModal from '../components/CompraDetalheModal'
 
@@ -11,6 +11,7 @@ export default function ComprasLista() {
   const [success, setSuccess] = useState('')
   const [search, setSearch]   = useState('')
   const [detail, setDetail]   = useState(null) // compra aberta no detalhe
+  const [pendentes, setPendentes] = useState(0)
 
   async function load() {
     try {
@@ -25,6 +26,7 @@ export default function ComprasLista() {
   }
 
   useEffect(() => { load() }, [])
+  useEffect(() => { notasAPI.listar('proposta').then(r => setPendentes(r.data.length)).catch(() => {}) }, [])
 
   async function handleDelete(id) {
     if (!window.confirm('Excluir esta nota de compra? Essa ação não reverte custos nem estoque.')) return
@@ -56,6 +58,9 @@ export default function ComprasLista() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '.6rem' }}>
+          <Link to="/compras/notas" className="btn btn-outline">
+            🧾 Notas a aprovar{pendentes > 0 ? ` (${pendentes})` : ''}
+          </Link>
           <Link to="/fornecedores" className="btn btn-outline">🚚 Fornecedores</Link>
           <Link to="/compras/nova" className="btn btn-primary">+ Nova Compra</Link>
         </div>

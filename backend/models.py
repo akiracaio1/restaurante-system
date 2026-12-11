@@ -1,8 +1,8 @@
 import json
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Text, UniqueConstraint, CheckConstraint, JSON, Date, DateTime, Boolean, text
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Text, UniqueConstraint, CheckConstraint, JSON, Date, DateTime, Boolean, LargeBinary, text
+from sqlalchemy.orm import deferred, relationship
 from database import Base
 
 ROLE_MASTER = "master"
@@ -327,6 +327,8 @@ class ApiKey(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     last_used_at = Column(DateTime, nullable=True)
     revoked_at = Column(DateTime, nullable=True)
+    # 'total' lança direto; 'propostas' só envia notas e propõe, quem lança é o Master
+    scope = Column(String(20), nullable=False, default="total", server_default="total")
 
 
 class PurchaseAlias(Base):
@@ -346,3 +348,27 @@ class PurchaseAlias(Base):
     updated_at = Column(DateTime, default=datetime.utcnow)
 
     ingredient = relationship("Ingredient")
+
+
+class PurchaseNote(Base):
+    """Foto de nota recebida e a proposta de compra montada a partir dela. Nada entra no estoque sem aprovação.
+
+    status: nova -> proposta -> aprovada | recusada; ou sem_compra (não era nota de compra).
+    """
+    __tablename__ = "purchase_notes"
+    __table_args__ = (UniqueConstraint("user_id", "source_id", name="uq_purchase_note_source"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_id = Column(String(200), nullable=False)          # identificador da mensagem: reenvio não duplica
+    status = Column(String(20), nullable=False, default="nova", index=True)
+    received_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    sender = Column(String(120), nullable=True)
+    caption = Column(Text, nullable=True)
+    content_type = Column(String(40), nullable=False)
+    content = deferred(Column(LargeBinary, nullable=False))  # a foto só é lida quando pedida
+    proposal = Column(JSON, nullable=True)
+    reason = Column(Text, nullable=True)                     # por que não é compra ou foi recusada
+    purchase_id = Column(Integer, ForeignKey("purchases.id", ondelete="SET NULL"), nullable=True)
+    decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_at = Column(DateTime, nullable=True)

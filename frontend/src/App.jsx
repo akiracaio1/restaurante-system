@@ -15,6 +15,7 @@ import CanaisLista from './pages/CanaisLista'
 import CategoriasLista from './pages/CategoriasLista'
 import ComprasLista from './pages/ComprasLista'
 import ComprasForm from './pages/ComprasForm'
+import NotasAprovar from './pages/NotasAprovar'
 import FornecedoresLista from './pages/FornecedoresLista'
 import FornecedorDetalhe from './pages/FornecedorDetalhe'
 import EstoqueLista from './pages/EstoqueLista'
@@ -56,6 +57,7 @@ export default function App() {
                       <Route path="/categorias"                element={master(<CategoriasLista />)} />
                       <Route path="/compras"                   element={master(<ComprasLista />)} />
                       <Route path="/compras/nova"              element={master(<ComprasForm />)} />
+                      <Route path="/compras/notas"             element={master(<NotasAprovar />)} />
                       <Route path="/fornecedores"              element={master(<FornecedoresLista />)} />
                       <Route path="/fornecedores/:id"          element={master(<FornecedorDetalhe />)} />
                       <Route path="/estoque"                   element={master(<EstoqueLista />)} />

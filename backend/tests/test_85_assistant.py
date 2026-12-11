@@ -110,6 +110,9 @@ async def test_assistant_surface_is_exactly_what_a_purchase_needs(world):
         ("GET", "/api/assistente/compras"), ("POST", "/api/assistente/compras"),
         ("GET", "/api/assistente/vinculos"), ("PUT", "/api/assistente/vinculos"),
         ("DELETE", "/api/assistente/vinculos/{alias_id}"),
+        ("GET", "/api/assistente/notas"), ("POST", "/api/assistente/notas"),
+        ("GET", "/api/assistente/notas/{note_id}/arquivo"),
+        ("PUT", "/api/assistente/notas/{note_id}/proposta"), ("PUT", "/api/assistente/notas/{note_id}/sem-compra"),
     }  # nenhuma rota para apagar compras, ingredientes, receitas, usuários ou chaves
 
 
@@ -338,7 +341,7 @@ async def test_legacy_database_gets_the_new_column_and_the_duplicate_guard(world
             "SELECT 1 FROM information_schema.columns WHERE table_name = 'purchases' AND column_name = 'document'") == 1
         assert await conn.fetchval("SELECT 1 FROM pg_indexes WHERE indexname = 'uq_purchase_document'") == 1
         # RLS também nas tabelas novas, e a Operação não tem nenhuma permissão nelas
-        for table in ("api_keys", "purchase_aliases"):
+        for table in ("api_keys", "purchase_aliases", "purchase_notes"):
             assert await conn.fetchval("SELECT relrowsecurity FROM pg_class WHERE relname = $1", table) is True
             assert await conn.fetchval("SELECT has_table_privilege('operacao_ro', $1, 'SELECT')", table) is False
     finally:
