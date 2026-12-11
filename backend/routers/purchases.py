@@ -28,6 +28,24 @@ def convert_to_base(quantity: float, from_unit: str, to_unit: str) -> float:
     return quantity * factor if factor is not None else quantity
 
 
+def allocate_extra(prices: List[float], extra: float) -> List[float]:
+    """Imposto e frete diluídos nos itens, proporcionalmente ao valor de cada um."""
+    subtotal = sum(prices)
+    return [(p / subtotal if subtotal > 0 else 1 / len(prices)) * extra for p in prices]
+
+
+async def newer_purchase_date(db: AsyncSession, account_id: int, ingredient_id: int, day):
+    """Data da compra mais recente que `day` deste ingrediente, se houver."""
+    return await db.scalar(
+        select(func.max(models.Purchase.date)).join(models.PurchaseItem)
+        .where(
+            models.Purchase.user_id == account_id,
+            models.PurchaseItem.ingredient_id == ingredient_id,
+            models.Purchase.date > day,
+        )
+    )
+
+
 def _item_to_response(item: models.PurchaseItem) -> schemas.PurchaseItemResponse:
     return schemas.PurchaseItemResponse(
         id=item.id,
@@ -132,12 +150,9 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
     db.add(purchase)
     await db.flush()
 
-    # Imposto e frete são diluídos no custo de cada item, proporcionalmente
-    # ao valor de cada um dentro da compra (rateio por valor).
-    subtotal = sum(i.total_price for i in data.items)
-    extra_pool = (data.tax or 0.0) + (data.freight or 0.0)
+    extras = allocate_extra([i.total_price for i in data.items], (data.tax or 0.0) + (data.freight or 0.0))
 
-    for item_data in data.items:
+    for item_data, allocated_extra in zip(data.items, extras):
         ing_result = await db.execute(
             select(models.Ingredient).where(
                 models.Ingredient.id == item_data.ingredient_id,
@@ -148,8 +163,6 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
         if not ingredient:
             raise HTTPException(404, f"Ingrediente {item_data.ingredient_id} não encontrado")
 
-        ratio = (item_data.total_price / subtotal) if subtotal > 0 else (1 / len(data.items))
-        allocated_extra = ratio * extra_pool
         effective_price = item_data.total_price + allocated_extra
 
         qty_base = convert_to_base(item_data.quantity, item_data.unit, ingredient.unit)
@@ -161,10 +174,7 @@ async def create_purchase_record(db: AsyncSession, account_id: int, data: schema
             models.Purchase.user_id == account_id,
             models.PurchaseItem.ingredient_id == item_data.ingredient_id,
         )
-        is_backdated = await db.scalar(
-            select(models.PurchaseItem.id).join(models.Purchase)
-            .where(*same_ingredient, models.Purchase.date > data.date).limit(1)
-        ) is not None
+        is_backdated = await newer_purchase_date(db, account_id, item_data.ingredient_id, data.date) is not None
         if is_backdated:
             # "antes" = o preço que valia na data desta nota, e não o de hoje
             previous_unit_cost = await db.scalar(

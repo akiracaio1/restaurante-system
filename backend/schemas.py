@@ -649,6 +649,46 @@ class ReasonInput(BaseModel):
     reason: str = Field(min_length=1, max_length=1000)
 
 
+class PreviewItem(BaseModel):
+    key: int                                  # só para a tela casar a resposta com a linha
+    ingredient_id: Optional[int] = None
+    new_name: Optional[str] = Field(default=None, max_length=200)
+    quantity: float = Field(gt=0)
+    unit: Unit
+    total_price: float = Field(ge=0)
+
+
+class PreviewInput(BaseModel):
+    date: date
+    freight: float = Field(default=0.0, ge=0)
+    tax: float = Field(default=0.0, ge=0)
+    items: List[PreviewItem] = Field(max_length=200)
+
+
+class PreviewLine(BaseModel):
+    key: int
+    unit: str                                 # unidade do ingrediente (a dos custos)
+    previous_unit_cost: Optional[float] = None
+    new_unit_cost: Optional[float] = None
+    change_percent: Optional[float] = None
+    newer_purchase_date: Optional[date] = None  # preenchida: o custo atual não vai mudar
+    problem: Optional[str] = None
+
+
+class PreviewRecipe(BaseModel):
+    id: int
+    name: str
+    cost_before: float
+    cost_after: float
+    cmv_before: Optional[float] = None
+    cmv_after: Optional[float] = None
+
+
+class PreviewResponse(BaseModel):
+    items: List[PreviewLine]
+    recipes: List[PreviewRecipe]
+
+
 class NoteResponse(BaseModel):
     id: int
     source_id: str

@@ -27,6 +27,7 @@ export const authAPI = {
 export const notasAPI = {
   listar:  (status)     => api.get('/notas', { params: { status } }),
   arquivo: (id)         => api.get(`/notas/${id}/arquivo`, { responseType: 'blob' }),
+  previa:  (data)       => api.post('/notas/previa', data),
   aprovar: (id, data)   => api.post(`/notas/${id}/aprovar`, data),
   recusar: (id, reason) => api.post(`/notas/${id}/recusar`, { reason }),
   reabrir: (id)         => api.post(`/notas/${id}/reabrir`),

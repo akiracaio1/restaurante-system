@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { notasAPI, ingredientesAPI } from '../api'
-import { fmtMoney as fmt, fmtDate } from '../utils/format'
+import { fmtMoney as fmt, fmtDate, fmtUnitCost } from '../utils/format'
 
 const UNITS = ['kg', 'g', 'L', 'ml', 'unidade', 'pacote']
 const NOVO = 'novo'
+const ALERTA = 30 // % de variação (para cima ou para baixo) que pede conferência
 const ABAS = [
   { id: 'pendentes', nome: 'A aprovar', status: 'proposta,nova' },
   { id: 'aprovadas', nome: 'Aprovadas', status: 'aprovada' },
@@ -44,6 +45,85 @@ function Foto({ nota }) {
   )
 }
 
+const suspeito = (l) => l?.change_percent != null && Math.abs(l.change_percent) >= ALERTA
+const pct = (v) => `${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+
+// O que a prévia precisa: só linhas já preenchidas o bastante para calcular um preço
+function paraPrevia(form) {
+  return {
+    date: form.date,
+    freight: num(form.freight) || 0,
+    tax: num(form.tax) || 0,
+    items: form.items
+      .filter(i => i.escolha && num(i.quantity) > 0 && num(i.total_price) >= 0)
+      .map(i => ({
+        key: i.chave,
+        ingredient_id: i.escolha === NOVO ? null : Number(i.escolha),
+        new_name: i.escolha === NOVO ? i.new_name : null,
+        quantity: num(i.quantity),
+        unit: i.unit,
+        total_price: num(i.total_price),
+      })),
+  }
+}
+
+function Preco({ linha }) {
+  if (!linha) return null
+  if (linha.problem) return <p style={{ margin: '.6rem 0 0', color: '#c0392b', fontSize: '.84rem' }}>{linha.problem}</p>
+  const custo = (v) => fmtUnitCost(v, linha.unit, { suffix: true })
+  const alerta = suspeito(linha)
+  const diferenca = linha.previous_unit_cost != null ? linha.new_unit_cost - linha.previous_unit_cost : null
+  return (
+    <div style={{
+      marginTop: '.6rem', padding: '.5rem .7rem', borderRadius: '8px', fontSize: '.86rem',
+      background: alerta ? '#fdecea' : 'var(--bg)', border: `1px solid ${alerta ? '#e74c3c' : 'transparent'}`,
+    }}>
+      {diferenca == null ? (
+        <>Preço: <strong>{custo(linha.new_unit_cost)}</strong> · sem preço anterior para comparar</>
+      ) : (
+        <>
+          Antes <strong>{custo(linha.previous_unit_cost)}</strong> → agora <strong>{custo(linha.new_unit_cost)}</strong>
+          {linha.change_percent === 0 ? (
+            <span style={{ marginLeft: '.5rem', color: 'var(--muted)' }}>mesmo preço</span>
+          ) : (
+            <span style={{ marginLeft: '.5rem', fontWeight: 700, color: diferenca > 0 ? '#c0392b' : '#1e7e4f' }}>
+              {pct(linha.change_percent)} ({diferenca > 0 ? '+' : '−'}{custo(Math.abs(diferenca))})
+            </span>
+          )}
+        </>
+      )}
+      {alerta && <div style={{ color: '#c0392b', fontWeight: 700 }}>⚠️ Muito diferente do anterior: confira quantidade, unidade e valor.</div>}
+      {linha.newer_purchase_date && (
+        <div style={{ color: 'var(--muted)' }}>
+          Há compra mais nova ({fmtDate(linha.newer_purchase_date)}): o custo atual não muda.
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Impacto({ receitas }) {
+  const [todas, setTodas] = useState(false)
+  if (!receitas.length) return null
+  return (
+    <div className="card" style={{ padding: '.8rem', marginTop: '.8rem', fontSize: '.84rem' }}>
+      <strong>Impacto no custo por porção · {receitas.length} receita(s)</strong>
+      {(todas ? receitas : receitas.slice(0, 5)).map(r => (
+        <div key={r.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '.4rem', marginTop: '.4rem' }}>
+          <span>{r.name}</span>
+          <span>
+            {fmt(r.cost_before)} → <strong>{fmt(r.cost_after)}</strong>
+            {r.cmv_after != null && <span style={{ color: 'var(--muted)' }}> · CMV {Math.round(r.cmv_before)}% → {Math.round(r.cmv_after)}%</span>}
+          </span>
+        </div>
+      ))}
+      {!todas && receitas.length > 5 && (
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setTodas(true)}>Ver todas</button>
+      )}
+    </div>
+  )
+}
+
 function paraFormulario(p) {
   return {
     date: p.date,
@@ -68,6 +148,23 @@ function Detalhe({ nota, ingredientes, onClose, onDone }) {
   const [form, setForm] = useState(() => (proposta ? paraFormulario(proposta) : null))
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [previa, setPrevia] = useState(null)
+  const [semPrevia, setSemPrevia] = useState(false)
+
+  // Recalcula a cada correção, com uma pequena espera para não chamar a cada tecla
+  const pedido = aberta && form?.date ? JSON.stringify(paraPrevia(form)) : ''
+  useEffect(() => {
+    setPrevia(null); setSemPrevia(false)
+    if (!pedido) return
+    let vivo = true
+    const espera = setTimeout(() => {
+      notasAPI.previa(JSON.parse(pedido))
+        .then(({ data }) => vivo && setPrevia(data))
+        .catch(() => vivo && setSemPrevia(true))
+    }, 400)
+    return () => { vivo = false; clearTimeout(espera) }
+  }, [pedido])
+  const linhaDe = (chave) => previa?.items.find(l => l.key === chave)
 
   const campo = (k) => ({ value: form[k], disabled: !aberta, onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
   const mudarItem = (chave, mudanca) =>
@@ -118,7 +215,13 @@ function Detalhe({ nota, ingredientes, onClose, onDone }) {
         comment: i.comment,
       })),
     }
-    if (!window.confirm(`Lançar a compra de ${fmt(soma)}? O custo e o estoque mudam na hora.`)) return
+    const estranhos = form.items.filter(i => suspeito(linhaDe(i.chave)))
+    const aviso = estranhos.length
+      ? ['⚠️ Preço muito diferente do anterior em:',
+        ...estranhos.map(i => `• ${i.note_text} (${pct(linhaDe(i.chave).change_percent)})`),
+        '', ''].join(String.fromCharCode(10))
+      : ''
+    if (!window.confirm(`${aviso}Lançar a compra de ${fmt(soma)}? O custo e o estoque mudam na hora.`)) return
     executar(() => notasAPI.aprovar(nota.id, corpo), 'Não consegui lançar. Confira os campos.')
   }
 
@@ -224,8 +327,12 @@ function Detalhe({ nota, ingredientes, onClose, onDone }) {
                         onChange={e => mudarItem(i.chave, { total_price: e.target.value })} />
                     </div>
                   </div>
+                  <Preco linha={linhaDe(i.chave)} />
                 </div>
               ))}
+
+              {semPrevia && <p style={{ fontSize: '.82rem', color: '#c0392b' }}>Não consegui comparar os preços agora.</p>}
+              {previa && <Impacto receitas={previa.recipes} />}
 
               <p style={{ textAlign: 'right', fontSize: '1.05rem' }}>
                 Total a lançar: <strong style={{ color: 'var(--orange)' }}>{fmt(soma)}</strong>

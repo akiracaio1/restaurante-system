@@ -12,11 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from auth import get_current_user
 from database import get_db
 from routers.assistant import AssistantContext, get_assistant_context
-from routers.purchases import create_purchase_record
+from routers.purchases import allocate_extra, convert_to_base, create_purchase_record, newer_purchase_date
+from routers.recipes import _eager_options, build_response
 import models
 import schemas
 
@@ -213,6 +215,70 @@ async def note_file(
     note_id: int, db: AsyncSession = Depends(get_db), user: models.User = Depends(get_current_user)
 ):
     return await _file(db, user.account_id, note_id)
+
+
+@master.post("/previa", response_model=schemas.PreviewResponse)
+async def preview(
+    data: schemas.PreviewInput,
+    db: AsyncSession = Depends(get_db), user: models.User = Depends(get_current_user),
+):
+    """O que a aprovação faria com os preços e com o custo das receitas. Não grava nada."""
+    account = user.account_id
+    ingredients = (await db.execute(
+        select(models.Ingredient).where(models.Ingredient.user_id == account)
+    )).scalars().all()
+    by_id = {i.id: i for i in ingredients}
+    by_name = {i.name.lower(): i for i in ingredients}
+
+    extras = allocate_extra([i.total_price for i in data.items], data.tax + data.freight) if data.items else []
+    lines, new_costs = [], {}
+    for item, extra in zip(data.items, extras):
+        name = " ".join((item.new_name or "").split()).lower()
+        ingredient = by_id.get(item.ingredient_id) if item.ingredient_id is not None else by_name.get(name)
+        if item.ingredient_id is not None and not ingredient:
+            raise HTTPException(404, "Ingrediente não encontrado")
+        unit = ingredient.unit if ingredient else item.unit
+        if ingredient and item.unit != unit and {item.unit, unit} not in _SAME_FAMILY:
+            lines.append(schemas.PreviewLine(key=item.key, unit=unit, problem=f"É medido em {unit}, não em {item.unit}"))
+            continue
+        new_cost = (item.total_price + extra) / convert_to_base(item.quantity, item.unit, unit)
+        line = schemas.PreviewLine(key=item.key, unit=unit, new_unit_cost=new_cost)
+        if ingredient:
+            if ingredient.unit_cost > 0:
+                line.previous_unit_cost = ingredient.unit_cost
+                line.change_percent = round((new_cost / ingredient.unit_cost - 1) * 100, 1)
+            line.newer_purchase_date = await newer_purchase_date(db, account, ingredient.id, data.date)
+            if line.newer_purchase_date is None:
+                new_costs[ingredient.id] = new_cost  # repetido na nota: vale o último, como na aprovação
+        lines.append(line)
+
+    return schemas.PreviewResponse(items=lines, recipes=await _recipe_impact(db, account, by_id, new_costs))
+
+
+async def _recipe_impact(db: AsyncSession, account_id: int, ingredients, new_costs) -> List[schemas.PreviewRecipe]:
+    if not new_costs:
+        return []
+    recipes = (await db.execute(
+        select(models.Recipe).where(models.Recipe.user_id == account_id).options(*_eager_options())
+    )).scalars().unique().all()
+    before = {r.id: build_response(r) for r in recipes}
+    for ingredient_id, cost in new_costs.items():
+        # troca o valor só na memória, sem marcar como alterado: nada disso é gravado
+        set_committed_value(ingredients[ingredient_id], "unit_cost", cost)
+    out = []
+    for recipe in recipes:
+        old, new = before[recipe.id], build_response(recipe)
+        portions = recipe.yield_portions if recipe.yield_portions > 0 else 1
+        cost_before, cost_after = old.total_cost / portions, new.total_cost / portions
+        if abs(cost_after - cost_before) < 0.005:
+            continue
+        out.append(schemas.PreviewRecipe(
+            id=recipe.id, name=recipe.name,
+            cost_before=cost_before, cost_after=cost_after,
+            cmv_before=old.cmv_percent if old.sale_price > 0 else None,
+            cmv_after=new.cmv_percent if new.sale_price > 0 else None,
+        ))
+    return sorted(out, key=lambda r: abs(r.cost_after - r.cost_before), reverse=True)
 
 
 @master.post("/{note_id}/aprovar", response_model=schemas.NoteResponse)
