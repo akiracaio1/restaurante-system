@@ -23,6 +23,10 @@ from dotenv import load_dotenv
 
 BACKEND = Path(__file__).resolve().parent.parent
 
+# Fotos de notas (purchase_notes) passam do limite padrão de 128 KB por campo do módulo csv.
+# 2**30 cabe no long de 32 bits do Windows (sys.maxsize estoura lá).
+csv.field_size_limit(2**30)
+
 
 async def connect() -> asyncpg.Connection:
     load_dotenv(BACKEND / ".env")
