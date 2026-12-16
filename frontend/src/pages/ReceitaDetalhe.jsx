@@ -2,11 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { receitasAPI } from '../api'
 import { useAuth } from '../context/AuthContext'
-
-function fmtQty(v) {
-  const n = Number(v)
-  return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
-}
+import Peso, { fmtQty } from '../components/Peso'
 
 // Consulta de receita para quem produz: ingredientes, quantidades, rendimento e
 // descrição. O servidor não envia nenhum valor financeiro ao perfil Operação.
@@ -80,7 +76,9 @@ export default function ReceitaDetalhe() {
                   {ri.ingredient_id === recipe.proportion_base_ingredient_id ? '⭐ ' : ''}
                   {ri.ingredient_name}
                 </td>
-                <td>{fmtQty(ri.quantity)} {ri.ingredient_unit}</td>
+                <td>
+                  <Peso qty={ri.quantity} unit={ri.ingredient_unit} state={ri.prep_state} yieldTotal={ri.yield_percentage} />
+                </td>
               </tr>
             ))}
           </tbody>

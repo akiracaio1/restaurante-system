@@ -28,7 +28,7 @@ ACCOUNT_SETTING = "app.account_id"
 
 # Única superfície de leitura do perfil Operação. Nada financeiro entra aqui.
 OPERACAO_COLUMN_GRANTS: dict[str, tuple[str, ...]] = {
-    "ingredients": ("id", "user_id", "name", "unit", "yield_percentage", "reduction_stages"),
+    "ingredients": ("id", "user_id", "name", "unit", "yield_percentage", "reduction_stages", "prep_state"),
     "recipes": (
         "id", "user_id", "name", "description", "category", "yield_portions",
         "stock_unit", "is_proportional", "proportion_base_ingredient_id",
@@ -52,7 +52,7 @@ _OWNER_PREDICATES = {
 
 # (consulta, deve funcionar?) — verificada sob o papel restrito a cada inicialização.
 _SELF_TEST = [
-    ("SELECT id, name, unit, yield_percentage FROM ingredients LIMIT 1", True),
+    ("SELECT id, name, unit, yield_percentage, prep_state FROM ingredients LIMIT 1", True),
     ("SELECT id, name, category, yield_portions, description FROM recipes LIMIT 1", True),
     ("SELECT quantity FROM recipe_ingredients LIMIT 1", True),
     ("SELECT unit_cost FROM ingredients LIMIT 1", False),

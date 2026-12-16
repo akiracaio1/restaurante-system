@@ -24,7 +24,7 @@ def _parse_stages(raw):
 def _operacao_columns():
     # Somente colunas liberadas ao papel restrito do banco (ver rbac_db.py).
     I = models.Ingredient
-    return (I.id, I.name, I.unit, I.yield_percentage, I.reduction_stages)
+    return (I.id, I.name, I.unit, I.yield_percentage, I.reduction_stages, I.prep_state)
 
 
 def _to_operacao_response(row) -> schemas.IngredientOperacaoResponse:
@@ -34,6 +34,7 @@ def _to_operacao_response(row) -> schemas.IngredientOperacaoResponse:
         unit=row.unit,
         yield_percentage=row.yield_percentage if row.yield_percentage is not None else 100.0,
         reduction_stages=_parse_stages(row.reduction_stages),
+        prep_state=row.prep_state,
     )
 
 
@@ -49,6 +50,7 @@ def _to_response(obj: models.Ingredient) -> schemas.IngredientResponse:
         purchase_cost=obj.purchase_cost,
         yield_percentage=obj.yield_percentage,
         reduction_stages=_parse_stages(obj.reduction_stages),
+        prep_state=obj.prep_state,
         real_unit_cost=obj.real_unit_cost,
         processing_cost_per_unit=obj.processing_cost_per_unit,
         processing_cost_per_batch=obj.processing_cost_per_batch,
@@ -213,7 +215,10 @@ async def update_ingredient(
     )
     if dup.scalar_one_or_none():
         raise HTTPException(400, "Ingrediente com este nome já existe")
-    for k, v in data.model_dump().items():
+    fields = data.model_dump()
+    if "prep_state" not in data.model_fields_set:  # tela antiga em cache não apaga o estado
+        fields.pop("prep_state")
+    for k, v in fields.items():
         setattr(obj, k, v)
     await db.commit()
     await db.refresh(obj)

@@ -46,6 +46,8 @@ class Ingredient(Base):
     purchase_cost = Column(Float, nullable=True)
     yield_percentage = Column(Float, nullable=False, default=100.0)
     reduction_stages = Column(JSON, nullable=True)
+    # como é pesado na ficha técnica (cozido, limpo...); só orienta quem lê, não entra no cálculo
+    prep_state = Column(String(20), nullable=True)
 
     processing_cost_per_unit = Column(Float, nullable=True)
     processing_cost_per_batch = Column(Float, nullable=True)

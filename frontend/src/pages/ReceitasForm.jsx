@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { receitasAPI, ingredientesAPI, canaisAPI, categoriasAPI } from '../api'
+import Peso, { yieldTotalOf, equivalente, comEstado } from '../components/Peso'
 
 const EMPTY_FORM = {
   name: '', description: '', category: '',
@@ -239,6 +240,9 @@ export default function ReceitasForm() {
         : e
     ))
   }
+
+  const addIng   = availableIngs.find(i => String(i.id) === String(addIngId))
+  const addAntes = addIng && equivalente(addQty, yieldTotalOf(addIng), addIng.prep_state, addIng.unit)
 
   const ingredientsCost = selectedIngs.reduce(
     (sum, si) => sum + (si.ing?.real_unit_cost ?? si.ing?.unit_cost ?? 0) * si.quantity, 0
@@ -496,7 +500,7 @@ export default function ReceitasForm() {
                     <select value={addIngId} onChange={e => setAddIngId(e.target.value)}>
                       {availableIngs.map(i => (
                         <option key={i.id} value={i.id}>
-                          {i.name} ({i.unit})
+                          {i.name} ({i.unit}{i.prep_state ? ` ${i.prep_state}` : ''})
                         </option>
                       ))}
                     </select>
@@ -508,7 +512,7 @@ export default function ReceitasForm() {
                       min="0.001"
                       value={addQty}
                       onChange={e => setAddQty(e.target.value)}
-                      placeholder="Quantidade"
+                      placeholder={addIng ? `Quantidade em ${addIng.unit}${addIng.prep_state ? ` ${addIng.prep_state}` : ''}` : 'Quantidade'}
                       onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addIngredient())}
                     />
                   </div>
@@ -516,6 +520,12 @@ export default function ReceitasForm() {
                     + Adicionar
                   </button>
                 </div>
+                {addIng && (addIng.prep_state || addAntes) && (
+                  <p style={{ fontSize: '.82rem', color: 'var(--muted)', margin: '.5rem 0 0' }}>
+                    ⚖️ Informe o peso de <strong>{comEstado(addIng.name, addIng.prep_state)}</strong>, como entra no prato.
+                    {addAntes && <> {addQty} {addIng.unit} {addAntes}.</>}
+                  </p>
+                )}
               </div>
 
               {selectedIngs.length > 0 && (
@@ -536,7 +546,9 @@ export default function ReceitasForm() {
                       return (
                         <tr key={si.ingredient_id}>
                           <td style={{ fontWeight: 600 }}>{si.ing?.name}</td>
-                          <td>{si.quantity} {si.ing?.unit}</td>
+                          <td>
+                            <Peso qty={si.quantity} unit={si.ing?.unit} state={si.ing?.prep_state} yieldTotal={yieldTotalOf(si.ing)} />
+                          </td>
                           <td>{fmt(realCost)} / {si.ing?.unit}</td>
                           <td style={{ fontWeight: 700 }}>{fmt(subtotal)}</td>
                           <td>
@@ -577,7 +589,7 @@ export default function ReceitasForm() {
                         <option value="">Selecione…</option>
                         {selectedIngs.map(si => (
                           <option key={si.ingredient_id} value={si.ingredient_id}>
-                            {si.ing?.name} ({si.quantity} {si.ing?.unit})
+                            {si.ing?.name} ({si.quantity} {si.ing?.unit}{si.ing?.prep_state ? ` ${si.ing.prep_state}` : ''})
                           </option>
                         ))}
                       </select>
@@ -742,7 +754,7 @@ export default function ReceitasForm() {
                           onChange={e => updateChannelEntry(entry.channel_id, { pendingIngId: e.target.value })}
                         >
                           {availableIngs.map(i => (
-                            <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>
+                            <option key={i.id} value={i.id}>{i.name} ({i.unit}{i.prep_state ? ` ${i.prep_state}` : ''})</option>
                           ))}
                         </select>
                       </div>
@@ -778,7 +790,9 @@ export default function ReceitasForm() {
                             return (
                               <tr key={x.ingredient_id}>
                                 <td style={{ fontWeight: 600 }}>{x.ing?.name}</td>
-                                <td>{x.quantity} {x.ing?.unit}</td>
+                                <td>
+                                  <Peso qty={x.quantity} unit={x.ing?.unit} state={x.ing?.prep_state} yieldTotal={yieldTotalOf(x.ing)} />
+                                </td>
                                 <td style={{ fontWeight: 700 }}>{fmt(realCost * x.quantity)}</td>
                                 <td>
                                   <button

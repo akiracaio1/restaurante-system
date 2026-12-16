@@ -23,7 +23,7 @@ def _operational_options():
         selectinload(R.recipe_ingredients)
         .load_only(RI.id, RI.recipe_id, RI.ingredient_id, RI.quantity)
         .selectinload(RI.ingredient)
-        .load_only(I.id, I.name, I.unit),
+        .load_only(I.id, I.name, I.unit, I.yield_percentage, I.reduction_stages, I.prep_state),
         selectinload(R.sub_recipes)
         .load_only(RS.id, RS.parent_recipe_id, RS.sub_recipe_id, RS.portions)
         .selectinload(RS.sub_recipe)
@@ -62,6 +62,8 @@ def build_operacao_response(recipe: models.Recipe) -> schemas.RecipeOperacaoResp
                 ingredient_name=ri.ingredient.name,
                 ingredient_unit=ri.ingredient.unit,
                 quantity=ri.quantity,
+                prep_state=ri.ingredient.prep_state,
+                yield_percentage=round(ri.ingredient.yield_total, 4),
             )
             for ri in recipe.recipe_ingredients
         ],
@@ -93,6 +95,8 @@ def build_response(recipe: models.Recipe) -> schemas.RecipeResponse:
                 ingredient_unit_cost=real_cost,
                 quantity=ri.quantity,
                 subtotal=round(subtotal, 4),
+                prep_state=ri.ingredient.prep_state,
+                yield_percentage=round(ri.ingredient.yield_total, 4),
             )
         )
 
@@ -643,6 +647,8 @@ async def calculate_proportion(
             unit=ri.ingredient.unit,
             base_quantity=ri.quantity,
             calculated_quantity=round(ri.quantity * scale, 3),
+            prep_state=ri.ingredient.prep_state,
+            yield_percentage=round(ri.ingredient.yield_total, 4),
         )
         for ri in recipe.recipe_ingredients
     ]

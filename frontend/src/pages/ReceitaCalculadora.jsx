@@ -1,11 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { receitasAPI } from '../api'
-
-function fmtQty(v) {
-  const n = Number(v)
-  return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
-}
+import Peso, { fmtQty, equivalente, comEstado } from '../components/Peso'
 
 export default function ReceitaCalculadora() {
   const { id } = useParams()
@@ -71,13 +67,17 @@ export default function ReceitaCalculadora() {
     )
   }
 
+  const base = recipe.ingredients.find(i => i.ingredient_id === recipe.proportion_base_ingredient_id)
+  const baseName = comEstado(recipe.proportion_base_ingredient_name, base?.prep_state)
+  const baseAntes = base && equivalente(baseQty, base.yield_percentage, base.prep_state, base.ingredient_unit)
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">🧮 Calculadora — {recipe.name}</h1>
           <p className="page-subtitle">
-            Informe quanto você tem de {recipe.proportion_base_ingredient_name} e veja a quantidade dos demais ingredientes
+            Informe quanto você tem de {baseName} e veja a quantidade dos demais ingredientes
           </p>
         </div>
         <Link to="/receitas" className="btn btn-ghost">← Voltar</Link>
@@ -89,7 +89,7 @@ export default function ReceitaCalculadora() {
         <form onSubmit={calcular}>
           <div className="form-group">
             <label htmlFor="baseQty">
-              Quantidade de {recipe.proportion_base_ingredient_name} disponível
+              Quantidade de {baseName} disponível{base ? ` (em ${base.ingredient_unit})` : ''}
             </label>
             <input
               id="baseQty"
@@ -101,6 +101,9 @@ export default function ReceitaCalculadora() {
               placeholder={`Ex: 1.35`}
               autoFocus
             />
+            {baseAntes && (
+              <span style={{ fontSize: '.8rem', color: 'var(--muted)' }}>{baseAntes}</span>
+            )}
           </div>
           {calcError && <div className="alert alert-error">{calcError}</div>}
           <div className="form-actions">
@@ -145,9 +148,9 @@ export default function ReceitaCalculadora() {
                     {ing.ingredient_id === result.base_ingredient_id ? '⭐ ' : ''}
                     {ing.ingredient_name}
                   </td>
-                  <td>{fmtQty(ing.base_quantity)} {ing.unit}</td>
+                  <td>{fmtQty(ing.base_quantity)} {ing.unit}{ing.prep_state ? ` ${ing.prep_state}` : ''}</td>
                   <td style={{ fontWeight: 700, fontSize: '1.05rem' }}>
-                    {fmtQty(ing.calculated_quantity)} {ing.unit}
+                    <Peso qty={ing.calculated_quantity} unit={ing.unit} state={ing.prep_state} yieldTotal={ing.yield_percentage} />
                   </td>
                 </tr>
               ))}

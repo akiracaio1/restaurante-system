@@ -56,6 +56,9 @@ class ReductionStage(BaseModel):
     yield_percentage: float
 
 
+PrepState = Literal["cru", "cozido", "grelhado", "assado", "frito", "hidratado", "limpo", "descascado"]
+
+
 class IngredientBase(BaseModel):
     name: str
     unit: str
@@ -66,6 +69,7 @@ class IngredientBase(BaseModel):
     purchase_cost: Optional[float] = None
     yield_percentage: float = 100.0
     reduction_stages: Optional[List[ReductionStage]] = None
+    prep_state: Optional[PrepState] = None
     processing_cost_per_unit: Optional[float] = None
     processing_cost_per_batch: Optional[float] = None
     processing_batch_size: Optional[float] = None
@@ -123,6 +127,8 @@ class RecipeIngredientResponse(BaseModel):
     ingredient_unit_cost: float
     quantity: float
     subtotal: float
+    prep_state: Optional[str] = None
+    yield_percentage: float = 100.0
     model_config = {"from_attributes": True}
 
 
@@ -262,6 +268,8 @@ class ProportionIngredientResult(BaseModel):
     unit: str
     base_quantity: float
     calculated_quantity: float
+    prep_state: Optional[str] = None
+    yield_percentage: float = 100.0
     model_config = {"from_attributes": True}
 
 
@@ -288,6 +296,7 @@ class IngredientOperacaoResponse(BaseModel):
     unit: str
     yield_percentage: float = 100.0
     reduction_stages: List[ReductionStage] = []
+    prep_state: Optional[str] = None
 
 
 class RecipeIngredientOperacaoResponse(BaseModel):
@@ -295,6 +304,8 @@ class RecipeIngredientOperacaoResponse(BaseModel):
     ingredient_name: str
     ingredient_unit: str
     quantity: float
+    prep_state: Optional[str] = None
+    yield_percentage: float = 100.0
 
 
 class SubRecipeOperacaoResponse(BaseModel):

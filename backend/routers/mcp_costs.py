@@ -202,6 +202,7 @@ async def _run(name: str, args: dict, ctx: AssistantContext) -> Any:
                 "id": i.id,
                 "nome": i.name,
                 "unidade": i.unit,
+                "estado_na_ficha": i.prep_state,
                 "custo_por_unidade": i.unit_cost,
                 "rendimento_percentual": round(i.yield_total, 2),
                 "custo_real_por_unidade": round(i.real_unit_cost, 6),
@@ -250,8 +251,8 @@ async def _run(name: str, args: dict, ctx: AssistantContext) -> Any:
             raise HTTPException(404, "Produto não encontrado")
         data = build_response(recipe)
 
-        def line(ingredient_name, unit, quantity, unit_cost, subtotal):
-            return {"ingrediente": ingredient_name, "unidade": unit, "quantidade": quantity,
+        def line(ingredient_name, unit, quantity, unit_cost, subtotal, state):
+            return {"ingrediente": ingredient_name, "unidade": unit, "quantidade": quantity, "estado": state,
                     "custo_real_por_unidade": round(unit_cost, 6), "subtotal": subtotal}
 
         subs = []
@@ -266,7 +267,7 @@ async def _run(name: str, args: dict, ctx: AssistantContext) -> Any:
                 "rendimento_da_sub_receita": sub.yield_portions,
                 "ingredientes_da_sub_receita": [
                     line(ri.ingredient.name, ri.ingredient.unit, ri.quantity, ri.ingredient.real_unit_cost,
-                         round(ri.ingredient.real_unit_cost * ri.quantity, 4))
+                         round(ri.ingredient.real_unit_cost * ri.quantity, 4), ri.ingredient.prep_state)
                     for ri in sub.recipe_ingredients
                 ],
             })
@@ -276,7 +277,7 @@ async def _run(name: str, args: dict, ctx: AssistantContext) -> Any:
             "unidade": data.stock_unit,
             "ingrediente_base_da_proporcao": data.proportion_base_ingredient_name if data.is_proportional else None,
             "ingredientes": [
-                line(i.ingredient_name, i.ingredient_unit, i.quantity, i.ingredient_unit_cost, i.subtotal)
+                line(i.ingredient_name, i.ingredient_unit, i.quantity, i.ingredient_unit_cost, i.subtotal, i.prep_state)
                 for i in data.ingredients
             ],
             "sub_receitas": subs,

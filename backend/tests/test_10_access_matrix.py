@@ -28,7 +28,7 @@ MASTER_ONLY_GETS = [
     "/api/estoque/movimentacoes/1", "/api/estoque/receitas/movimentacoes/1",
 ]
 
-OPERACAO_INGREDIENT_KEYS = {"id", "name", "unit", "yield_percentage", "reduction_stages"}
+OPERACAO_INGREDIENT_KEYS = {"id", "name", "unit", "yield_percentage", "reduction_stages", "prep_state"}
 OPERACAO_RECIPE_KEYS = {
     "id", "name", "description", "category", "yield_portions", "stock_unit", "is_proportional",
     "proportion_base_ingredient_id", "proportion_base_ingredient_name", "ingredients", "sub_recipes",

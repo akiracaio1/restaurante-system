@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ingredientesAPI } from '../api'
+import { PREP_STATES, equivalente } from '../components/Peso'
 
 const UNITS = ['kg', 'g', 'L', 'ml', 'unidade', 'pacote']
 
@@ -8,6 +9,7 @@ const EMPTY = {
   name: '', unit: 'kg', unit_cost: '', min_stock: '',
   purchase_unit: '', purchase_quantity: '', purchase_cost: '',
   yield_percentage: '100',
+  prep_state: '',
   processing_cost_per_unit: '',
   processing_cost_per_batch: '',
   processing_batch_size: '',
@@ -35,6 +37,7 @@ export default function IngredientesForm() {
   const [form, setForm]         = useState(EMPTY)
   const [stages, setStages]     = useState([])
   const [newStage, setNewStage] = useState({ name: '', yield_percentage: '' })
+  const [weigh, setWeigh]       = useState({ before: '', after: '' })
   const [loading, setLoading]   = useState(isEdit)
   const [saving, setSaving]     = useState(false)
   const [error, setError]       = useState('')
@@ -52,6 +55,7 @@ export default function IngredientesForm() {
           purchase_quantity: data.purchase_quantity != null ? String(data.purchase_quantity) : '',
           purchase_cost:     data.purchase_cost     != null ? String(data.purchase_cost)     : '',
           yield_percentage:  String(data.yield_percentage ?? 100),
+          prep_state:        data.prep_state || '',
           processing_cost_per_unit:  data.processing_cost_per_unit  != null ? String(data.processing_cost_per_unit)  : '',
           processing_cost_per_batch: data.processing_cost_per_batch != null ? String(data.processing_cost_per_batch) : '',
           processing_batch_size:     data.processing_batch_size     != null ? String(data.processing_batch_size)     : '',
@@ -82,6 +86,22 @@ export default function IngredientesForm() {
 
   function removeStage(idx) {
     setStages(prev => prev.filter((_, i) => i !== idx))
+  }
+
+  // rendimento medido: peso depois do preparo sobre o peso antes
+  const weighed = Number(weigh.before) > 0 && Number(weigh.after) > 0
+    ? Math.round(Number(weigh.after) / Number(weigh.before) * 10000) / 100
+    : null
+
+  function useWeighed() {
+    if (!weighed) return
+    if (stages.length > 0) {
+      setStages(prev => [...prev, { name: newStage.name.trim() || 'Pesagem', yield_percentage: weighed }])
+      setNewStage({ name: '', yield_percentage: '' })
+    } else {
+      setForm(prev => ({ ...prev, yield_percentage: String(weighed) }))
+    }
+    setWeigh({ before: '', after: '' })
   }
 
   const yieldTotal = calcYieldTotal(stages, form.yield_percentage)
@@ -124,6 +144,7 @@ export default function IngredientesForm() {
       purchase_quantity: form.purchase_quantity      ? Number(form.purchase_quantity) : null,
       purchase_cost:     form.purchase_cost          ? Number(form.purchase_cost)     : null,
       yield_percentage:  yPct,
+      prep_state:        form.prep_state || null,
       reduction_stages:  stages.length > 0 ? stages : null,
       processing_cost_per_unit:  form.processing_cost_per_unit  ? Number(form.processing_cost_per_unit)  : null,
       processing_cost_per_batch: form.processing_cost_per_batch ? Number(form.processing_cost_per_batch) : null,
@@ -353,7 +374,7 @@ export default function IngredientesForm() {
                 id="yield_percentage"
                 name="yield_percentage"
                 type="number"
-                step="0.1"
+                step="any"
                 min="0.1"
                 value={form.yield_percentage}
                 onChange={handle}
@@ -426,7 +447,7 @@ export default function IngredientesForm() {
             <div className="form-group" style={{ margin: 0, flex: 1 }}>
               <input
                 type="number"
-                step="0.1"
+                step="any"
                 min="0.1"
                 value={newStage.yield_percentage}
                 onChange={e => setNewStage(p => ({ ...p, yield_percentage: e.target.value }))}
@@ -437,6 +458,45 @@ export default function IngredientesForm() {
             <button type="button" className="btn btn-secondary" onClick={addStage}>
               + Etapa
             </button>
+          </div>
+
+          <div className="add-box" style={{ marginBottom: '1.5rem' }}>
+            <p className="add-box-label">⚖️ Calcular o rendimento pesando</p>
+            <div className="add-row">
+              {[['before', 'antes do preparo'], ['after', 'depois do preparo']].map(([key, label]) => (
+                <div key={key} className="form-group" style={{ margin: 0 }}>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={weigh[key]}
+                    onChange={e => setWeigh(p => ({ ...p, [key]: e.target.value }))}
+                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), useWeighed())}
+                    placeholder={`Peso ${label}`}
+                  />
+                </div>
+              ))}
+              <button type="button" className="btn btn-secondary" onClick={useWeighed} disabled={!weighed}>
+                {weighed ? `Usar ${weighed}%` : 'Usar'}
+              </button>
+            </div>
+            <p style={{ fontSize: '.8rem', color: 'var(--muted)', margin: '.5rem 0 0' }}>
+              Use a mesma medida nos dois campos. Ex.: 1000 antes e 2280 depois = 228%.
+              {stages.length > 0 && ' Como há etapas, o resultado entra como uma etapa nova.'}
+            </p>
+          </div>
+
+          <div className="form-group" style={{ maxWidth: '420px', marginBottom: '1.5rem' }}>
+            <label htmlFor="prep_state">Na ficha técnica, este ingrediente é pesado</label>
+            <select id="prep_state" name="prep_state" value={form.prep_state} onChange={handle}>
+              <option value="">Não informado</option>
+              {PREP_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            {equivalente(100, yieldTotal, form.prep_state, form.unit) && (
+              <span style={{ fontSize: '.8rem', color: 'var(--muted)' }}>
+                Numa ficha, 100 {form.unit}{form.prep_state ? ` ${form.prep_state}` : ''} {equivalente(100, yieldTotal, form.prep_state, form.unit)}
+              </span>
+            )}
           </div>
 
           <div className="form-actions">
