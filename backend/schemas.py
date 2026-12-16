@@ -526,7 +526,7 @@ class RecipeStockMovementResponse(BaseModel):
 
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    scope: Literal["total", "propostas"] = "total"
+    scope: Literal["total", "propostas", "custos"] = "total"
 
 
 class ApiKeyResponse(BaseModel):

@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -31,10 +31,8 @@ class AssistantContext:
     key: models.ApiKey
 
 
-async def get_assistant_context(
-    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
-    db: AsyncSession = Depends(get_db),
-) -> AssistantContext:
+async def _authenticate(x_api_key: Optional[str], db: AsyncSession) -> AssistantContext:
+    """Confere a chave e registra o uso. Não olha a permissão: quem chama decide."""
     invalid = HTTPException(401, "Chave de acesso inválida ou revogada")
     if not x_api_key or not x_api_key.startswith("rp_"):
         raise invalid
@@ -52,6 +50,29 @@ async def get_assistant_context(
     key.last_used_at = datetime.utcnow()
     await db.commit()
     return AssistantContext(db=db, account_id=key.user_id, key=key)
+
+
+async def get_assistant_context(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    db: AsyncSession = Depends(get_db),
+) -> AssistantContext:
+    ctx = await _authenticate(x_api_key, db)
+    # a chave de consulta de custos é só de leitura: não entra nas rotas de compras e notas
+    if ctx.key.scope == "custos":
+        raise HTTPException(403, "Esta chave só consulta custos")
+    return ctx
+
+
+async def get_cost_context(
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    db: AsyncSession = Depends(get_db),
+) -> AssistantContext:
+    """Consulta de custos: só a chave 'custos', em transação que o banco recusa gravar."""
+    ctx = await _authenticate(x_api_key, db)
+    if ctx.key.scope != "custos":
+        raise HTTPException(403, "Use uma chave do tipo 'só consulta de custos'")
+    await db.execute(text("SET TRANSACTION READ ONLY"))
+    return ctx
 
 
 async def get_full_context(ctx: AssistantContext = Depends(get_assistant_context)) -> AssistantContext:

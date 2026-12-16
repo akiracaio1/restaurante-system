@@ -181,6 +181,7 @@ export default function UsuariosLista() {
           Ela só consegue <strong>ler os ingredientes (nome, unidade e custo atual), cadastrar ingredientes novos e fornecedores, e lançar compras e vínculos de itens</strong>.
           Não vê usuários, receitas nem preços de venda, não apaga nada e pode ser revogada a qualquer momento.
           A chave <strong>só propostas</strong> não lança nada: ela envia a nota e a proposta, e você aprova em Compras.
+          A chave <strong>só consulta de custos</strong> é a exceção: ela lê ingredientes com custo, fichas técnicas, preços de venda e CMV, não grava nada e só vale no conector de custos.
         </p>
 
         {newKey && (
@@ -203,6 +204,7 @@ export default function UsuariosLista() {
             <select id="keyScope" value={keyScope} onChange={e => setKeyScope(e.target.value)}>
               <option value="propostas">Só propostas (você aprova)</option>
               <option value="total">Lança direto</option>
+              <option value="custos">Só consulta de custos</option>
             </select>
           </div>
           <button type="submit" className="btn btn-secondary">+ Gerar chave</button>
@@ -216,7 +218,7 @@ export default function UsuariosLista() {
             <tbody>
               {keys.map(k => (
                 <tr key={k.id} style={k.active ? undefined : { opacity: .55 }}>
-                  <td style={{ fontWeight: 600 }}>{k.name}{k.scope === 'propostas' && <span className="badge badge-unit"> só propostas</span>}</td>
+                  <td style={{ fontWeight: 600 }}>{k.name}{k.scope === 'propostas' && <span className="badge badge-unit"> só propostas</span>}{k.scope === 'custos' && <span className="badge badge-unit"> só custos</span>}</td>
                   <td style={{ fontFamily: 'monospace' }}>{k.key_prefix}…</td>
                   <td>{k.created_at ? new Date(k.created_at + 'Z').toLocaleDateString('pt-BR') : '—'}</td>
                   <td>{k.last_used_at ? new Date(k.last_used_at + 'Z').toLocaleString('pt-BR') : 'nunca'}</td>
